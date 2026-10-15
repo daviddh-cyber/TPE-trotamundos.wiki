@@ -18,13 +18,12 @@ El objetivo es que el viajero no tenga que rastrear múltiples aplicaciones y ba
 | OB-5 | Ganar la confianza del usuario protegiendo su correo y sus datos personales. |
 
 ## 1.3 Stakeholders
-| Stakeholder | Interés principal |
-|-------------|-------------------|
-| Viajero (usuario web y móvil) | Ver sus viajes completos y actualizados, rápido y desde cualquier lugar. Que su correo y sus datos estén protegidos. |
-| Persona con quien se comparte un itinerario | Ver solo el itinerario que le compartieron, de forma simple. |
-| Equipo de datos de Trotamundos | Ejecutar consultas analíticas pesadas sin depender de la operación diaria. |
-| Agencia de viajes preferida | Recibir los casos del viajero con la información necesaria para resolverlos rápido. |
-| Proveedores de viaje (aerolíneas, hoteles, rentadoras) | Integrarse mediante APIs estándar. |
-| Proveedores de correo (Gmail, Outlook, etc.) | Que se respeten sus políticas de acceso (OAuth, límites de uso). |
-| Dirección de la startup | Crecer rápido, controlar costos, monetizar los datos. |
-| Equipo de desarrollo y operaciones | Desplegar, mantener y evolucionar el sistema con bajo riesgo. |
+| Stakeholder | Interés principal | Origen |
+|-------------|-------------------|--------|
+| Viajero (usuario web y móvil) | Ver sus viajes completos y actualizados, rápido y desde cualquier lugar. Que su correo y sus datos estén protegidos. | Enunciado |
+| Persona con quien se comparte un itinerario | Ver solo el itinerario que le compartieron, de forma simple. | Enunciado (seguridad) |
+| Equipo de datos de Trotamundos | Ejecutar consultas analíticas pesadas sin depender de la operación diaria. | Enunciado (analítica) |
+| Agencia de viajes preferida | Recibir los casos del viajero con la información necesaria para resolverlos rápido. | Enunciado (resolución de problemas) |
+| Dirección de la startup | Crecer rápido, controlar costos y monetizar los datos. | Enunciado (es quien financia el sistema) |
+| Equipo de desarrollo y operaciones | Desplegar, mantener y evolucionar el sistema con bajo riesgo. | Inferido (evolucionabilidad) |
+| Organismos de protección de datos personales (por ej., GDPR) | Que el tratamiento de correos y datos personales cumpla la normativa de cada región. | Inferido (uso global + datos personales) |
