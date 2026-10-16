@@ -90,7 +90,7 @@ El enunciado no define algunos valores necesarios para que los escenarios sean m
 | Entorno | Disrupción masiva (~1.000 peticiones/s, 10 veces lo normal) |
 | Artefacto | Trotamundos completo |
 | Respuesta | Aumenta su capacidad automáticamente. Prioriza las funciones críticas (ver viajes y actualizaciones) y puede degradar las no críticas (analítica, publicar en redes) |
-| Medida | La capacidad adicional está disponible en ≤ 5 minutos. Las funciones críticas mantienen p95 ≤ 800 ms y menos del 0,1 % de peticiones con error |
+| Medida | La capacidad adicional está disponible en ≤ 5 minutos. Mientras escala, las funciones críticas responden con p95 ≤ 2 s. Una vez escalado, vuelven a p95 ≤ 800 ms. En todo momento hay menos del 0,1 % de peticiones con error |
 
 **ES-2. Crecimiento de la base de usuarios** (Origen: enunciado; OB-2)
 | Parte | Valor |
