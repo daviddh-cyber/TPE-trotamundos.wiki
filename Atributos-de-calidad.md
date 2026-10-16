@@ -7,8 +7,8 @@ Los atributos de calidad del enunciado se especifican como **escenarios de seis 
 |------------------------|-----------------------------------|
 | Rendimiento y latencia | Performance (cap. 9) |
 | Disponibilidad | Availability (cap. 4) |
-| Escalabilidad | No tiene capítulo propio. Se trata como capacidad de mantener el rendimiento ante mayor carga (cap. 9) y con recursos elásticos en la nube (cap. 17). |
-| Interoperabilidad | Integrability (cap. 7) |
+| Escalabilidad | Variante de Modifiability (cap. 8): capacidad de acomodar más carga agregando recursos (escalado horizontal o vertical). Relacionada con Performance (cap. 9). |
+| Interoperabilidad | Integrability (cap. 7): costo y riesgo de integrar sistemas externos. También aparece en la lista ISO 25010 (cap. 14) y como propiedad de las interfaces (cap. 15). |
 | Seguridad y privacidad | Security (cap. 11) |
 | Evolucionabilidad y mantenibilidad | Modifiability (cap. 8) |
 | Usabilidad e internacionalización | Usability (cap. 13). La internacionalización se trata también como modificabilidad. |
