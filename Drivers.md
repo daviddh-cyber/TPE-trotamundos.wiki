@@ -99,7 +99,7 @@ flowchart LR
 | US-2 | Primera vinculación del correo | A | B | Valor: sin correo vinculado no hay carga automática ni retención (OB-1). Riesgo: lo resuelve el flujo de autorización del proveedor. |
 | US-3 | Usuario en otra región | A | M | Valor: uso global (OB-2). Riesgo: comparte la solución con DI-2 (despliegue en varias regiones). |
 
-**Resultado:** 3 escenarios (A, A), 8 escenarios (A, M) y 12 escenarios de prioridad menor.
+**Resultado:** 3 escenarios (A, A), 8 escenarios (A, M) y 11 escenarios de prioridad menor.
 
 ## 6.3 Drivers para el ADD
 
