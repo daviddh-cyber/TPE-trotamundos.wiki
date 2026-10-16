@@ -70,6 +70,16 @@ El enunciado no define algunos valores necesarios para que los escenarios sean m
 | Respuesta | Muestra el primer contenido útil (próximo viaje) |
 | Medida | First Contentful Paint < 1,4 s en el p95 |
 
+**RE-5. Consultas analíticas pesadas** (Origen: enunciado; RF-21, RF-22)
+| Parte | Valor |
+|-------|-------|
+| Fuente | Equipo de datos |
+| Estímulo | Ejecuta una consulta analítica pesada (por ejemplo, tendencias de cancelaciones del último año) |
+| Entorno | Pico semanal (~300 peticiones/s de viajeros) |
+| Artefacto | Datos de viajes y backend que atiende a los viajeros |
+| Respuesta | Resuelve la consulta sin competir por recursos con la operación de los viajeros |
+| Medida | El p95 del panel (RE-3) no aumenta más de un 5 % mientras corre la consulta |
+
 ### Escalabilidad
 
 **ES-1. Pico por disrupción masiva** (Origen: enunciado; S-9)
@@ -255,7 +265,7 @@ El enunciado no define algunos valores necesarios para que los escenarios sean m
 ## 5.4 Resumen
 | Atributo | Escenarios |
 |----------|------------|
-| Rendimiento | RE-1, RE-2, RE-3, RE-4 |
+| Rendimiento | RE-1, RE-2, RE-3, RE-4, RE-5 |
 | Escalabilidad | ES-1, ES-2 |
 | Disponibilidad | DI-1, DI-2, DI-3 |
 | Interoperabilidad | IN-1, IN-2, IN-3 |
