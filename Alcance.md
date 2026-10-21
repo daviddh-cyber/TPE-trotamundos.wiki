@@ -26,6 +26,7 @@
 | R-1 | La integración con proveedores de viaje debe hacerse mediante APIs estándar. | Enunciado |
 | R-2 | El acceso al correo se realiza solo mediante la autorización que ofrece cada proveedor (OAuth 2.0). Trotamundos nunca almacena contraseñas de correo. | Enunciado (seguridad) y políticas de los proveedores de correo |
 | R-3 | Las interfaces del sistema se definen como contratos (specs) antes de implementarlas. | Cátedra (Spec-driven development) |
+| R-4 | El prototipo debe estar terminado dentro del cronograma de la cursada, con un equipo de 2 personas. | Cátedra |
 
 > La operación multirregión y la internacionalización se tratan como atributos de calidad, no como restricciones.
 
