@@ -52,3 +52,12 @@ La estructura elegida no debe impedir cumplirlos más adelante:
 | SE-1, SE-2 | Un punto de entrada controlado y datos sensibles (tokens de correo) aislados. |
 | R-1, R-2 | Integraciones con proveedores mediante APIs estándar y acceso al correo solo con OAuth. |
 | R-4 | La estructura no puede ser tan compleja que el prototipo no se termine en el plazo. |
+
+
+## Paso 3: Elegir los elementos a refinar
+
+| Elemento | Tipo de refinamiento | Justificación |
+|----------|----------------------|---------------|
+| Trotamundos completo (la caja central del [[Diagrama de contexto]]) | Descomposición | Es un sistema nuevo y todavía no tiene estructura interna. Se lo divide en sus elementos principales, que se refinan en las iteraciones siguientes. |
+
+Las interfaces externas ya están definidas por el diagrama de contexto: viajeros (web y móvil), personas con itinerarios compartidos, equipo de datos, proveedores de correo, proveedores de viaje, agencias y redes sociales. La descomposición debe asignar cada una de esas interacciones a algún elemento interno.
