@@ -118,7 +118,7 @@ Los requerimientos **Must**: RF-01, RF-02, RF-03, RF-04, RF-08, RF-09, RF-12 y R
 Los demás escenarios se tienen en cuenta en el diseño, pero no guían las decisiones de las iteraciones.
 
 ### Restricciones
-R-1 (APIs estándar), R-2 (acceso al correo solo con OAuth) y R-3 (contratos definidos antes de implementar). Ver página Alcance.
+R-1 (APIs estándar), R-2 (acceso al correo solo con OAuth), R-3 (contratos definidos antes de implementar) y R-4 (plazo de la cursada). Ver página Alcance.
 
 ### Inquietudes arquitectónicas
 | ID | Inquietud |
@@ -127,3 +127,5 @@ R-1 (APIs estándar), R-2 (acceso al correo solo con OAuth) y R-3 (contratos def
 | IA-2 | Observabilidad: poder medir en producción los escenarios de calidad (tiempos, errores, disponibilidad). |
 | IA-3 | Manejo uniforme de errores y reintentos en la comunicación con sistemas externos. |
 | IA-4 | Trazabilidad entre drivers, ADRs, specs y código (EV-2). |
+| IA-5 | Aprovechar los conocimientos del equipo (Java, Go, JavaScript) para reducir el riesgo de construir el prototipo. |
+| IA-6 | Evitar acumular deuda técnica no planificada: cada decisión se registra en un ADR con sus consecuencias. |
