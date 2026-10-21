@@ -187,4 +187,98 @@ Se definen 7 microservicios de grano grueso, cada uno alineado a una capacidad d
 
 Todas las interacciones del diagrama de contexto tienen un elemento responsable.
 
-> **IA-7 (chatbot):** en la 2da entrega se suma como un servicio nuevo que consulta a Viajes, deriva casos mediante Comunicaciones y se suscribe a los eventos existentes, sin modificar los servicios actuales.
+> **IA-7 (chatbot):** en la 2da entrega se suma como un servicio nuevo que consulta a Viajes, deriva casos mediante Comunicaciones y se suscribe a los eventos existentes, sin modificar los servicios actuales.]
+
+
+## Paso 6: Bosquejar vistas y registrar decisiones
+
+### 6.1 Vista de componentes y conectores: comunicación síncrona
+Muestra cómo llegan las peticiones al sistema y con qué sistemas externos se comunica cada servicio.
+
+```mermaid
+flowchart LR
+    web["App web (SPA)"]
+    movil["Apps móviles"]
+    pv1["Proveedores de viaje<br/>«sistema externo»"]
+    idp["Proveedor de identidad<br/>«componente externo»"]
+
+    gw["API Gateway"]
+
+    subgraph privada["Red privada"]
+        cuentas["Cuentas"]
+        compartir["Compartir"]
+        viajes["Viajes"]
+        correo["Correo"]
+        prov["Proveedores"]
+        comu["Comunicaciones"]
+        analitica["Analítica"]
+    end
+
+    ec["Proveedores de correo<br/>«sistema externo»"]
+    pv2["Proveedores de viaje<br/>«sistema externo»"]
+    ag["Agencia preferida<br/>«sistema externo»"]
+    rs["Redes sociales<br/>«sistema externo»"]
+    datos["Equipo de datos<br/>«persona»"]
+
+    web -->|"HTTPS + token"| gw
+    movil -->|"HTTPS + token"| gw
+    pv1 -->|"webhooks"| gw
+    gw -->|"valida token"| idp
+
+    gw --> cuentas
+    gw --> compartir
+    gw --> viajes
+    gw --> correo
+    gw --> prov
+    gw --> comu
+
+    correo -->|"lee correos (OAuth)"| ec
+    prov -->|"consulta reservas"| pv2
+    comu -->|"deriva casos"| ag
+    comu -->|"publica itinerarios"| rs
+    datos -->|"consultas analíticas"| analitica
+
+    classDef servicio fill:#1f6feb,stroke:#0b3d91,color:#fff;
+    classDef infra fill:#8250df,stroke:#4c2889,color:#fff;
+    classDef cliente fill:#ddf4ff,stroke:#0969da,color:#000;
+    classDef externo fill:#eeeeee,stroke:#666,color:#000;
+    class cuentas,correo,prov,viajes,compartir,comu,analitica servicio;
+    class gw infra;
+    class web,movil cliente;
+    class idp,ec,pv1,pv2,ag,rs,datos externo;
+```
+
+### 6.2 Vista de componentes y conectores: flujo de eventos
+Muestra qué eventos publica cada servicio y quién los consume. Viajes aparece dos veces porque publica y consume eventos.
+
+```mermaid
+flowchart LR
+    correo["Correo"]
+    prov["Proveedores"]
+    viajesP["Viajes"]
+
+    kafka[["Broker de eventos<br/>(Kafka)"]]
+
+    viajesC["Viajes"]
+    compartir["Compartir"]
+    comu["Comunicaciones"]
+    analitica["Analítica"]
+
+    correo -.->|"ReservaDetectada"| kafka
+    prov -.->|"ReservaActualizada<br/>ReservaCancelada"| kafka
+    viajesP -.->|"ViajeActualizado"| kafka
+
+    kafka -.->|"ReservaDetectada<br/>ReservaActualizada<br/>ReservaCancelada"| viajesC
+    kafka -.->|"ViajeActualizado"| compartir
+    kafka -.->|"ViajeActualizado"| comu
+    kafka -.->|"todos los eventos"| analitica
+
+    classDef servicio fill:#1f6feb,stroke:#0b3d91,color:#fff;
+    classDef infra fill:#8250df,stroke:#4c2889,color:#fff;
+    class correo,prov,viajesP,viajesC,compartir,comu,analitica servicio;
+    class kafka infra;
+```
+
+**Leyenda (ambas vistas):** azul = microservicios de Trotamundos; violeta = infraestructura (gateway y broker); celeste = clientes; gris = sistemas y componentes externos. Línea continua = petición síncrona (request-response); línea punteada = evento asíncrono (publicación-suscripción). Cada microservicio tiene su propia base de datos, que no se dibuja para simplificar.
+
+**Ejemplo de recorrido:** una aerolínea cambia el horario de un vuelo → notifica al API Gateway (webhook) → Proveedores publica `ReservaActualizada` → Viajes actualiza la reserva y publica `ViajeActualizado` → Comunicaciones avisa al usuario y Analítica registra el cambio. El viajero ve la reserva actualizada la próxima vez que consulta su panel (RE-1).
