@@ -26,3 +26,29 @@ Ver el detalle de cada driver en las páginas [[Requerimientos funcionales]], [[
 | Not yet addressed | Partially addressed | Completely addressed |
 |-------------------|---------------------|----------------------|
 | RF-01, RF-02, RF-03, RF-04, RF-08, RF-09, RF-12, RF-13<br>RE-1, RE-2, RE-3, ES-1, DI-1, DI-2, IN-1, SE-1, SE-2, EV-1, US-3<br>R-1, R-2, R-3, R-4<br>IA-1, IA-2, IA-3, IA-4, IA-5, IA-6, IA-7 | — | — |
+
+
+## Paso 2: Establecer el objetivo de la iteración
+
+**Objetivo:** establecer la estructura general del sistema (**IA-1**).
+
+Al ser un sistema nuevo, la primera iteración define los elementos principales y cómo se comunican. Sin esa estructura no es posible aplicar tácticas para los atributos de calidad, que se refinan en las iteraciones 3 y 4.
+
+### Drivers que se atacan
+| Driver | Por qué en esta iteración |
+|--------|---------------------------|
+| IA-1 | Es el objetivo de la iteración. |
+| IA-5 | Las tecnologías base se eligen junto con la estructura, aprovechando lo que conoce el equipo. |
+| IA-7 | La estructura debe permitir sumar el chatbot en la 2da entrega sin rediseñar. |
+
+### Drivers que se tienen presentes
+La estructura elegida no debe impedir cumplirlos más adelante:
+
+| Driver | Qué exige de la estructura |
+|--------|----------------------------|
+| RE-2 | Procesar continuamente ~7,5 M de buzones, separado de la atención de los usuarios. |
+| ES-1 | Poder escalar las partes más exigidas sin escalar todo el sistema. |
+| DI-2 | Poder desplegarse en más de una región. |
+| SE-1, SE-2 | Un punto de entrada controlado y datos sensibles (tokens de correo) aislados. |
+| R-1, R-2 | Integraciones con proveedores mediante APIs estándar y acceso al correo solo con OAuth. |
+| R-4 | La estructura no puede ser tan compleja que el prototipo no se termine en el plazo. |
