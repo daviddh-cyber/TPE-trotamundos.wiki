@@ -124,3 +124,67 @@ Se adopta una **aplicación web de página única (SPA)**, que corre en el naveg
 | Autorizar actores | El gateway valida el token en cada petición, y cada servicio verifica los permisos sobre el recurso (por ejemplo, quién puede ver un itinerario). | SE-1 |
 | Limitar el acceso | Solo el gateway es accesible desde internet; los servicios y las bases de datos quedan en una red privada. | SE-1, SE-2 |
 | Cifrar datos | Todo el tráfico usa TLS (HTTPS). El cifrado de datos almacenados se detalla en la iteración 4. | SE-2 |
+
+
+## Paso 5: Instanciar los elementos y asignar responsabilidades
+
+### 5.1 Servicios del backend
+Se definen 7 microservicios de grano grueso, cada uno alineado a una capacidad de negocio:
+
+| Servicio | Responsabilidades | Requerimientos | Drivers |
+|----------|-------------------|----------------|---------|
+| **Cuentas** | Perfil y preferencias del usuario (idioma, región, agencia preferida). La autenticación se delega al proveedor de identidad. | RF-01, RF-19 | US-3 |
+| **Correo** | Vinculación de cuentas de correo con OAuth, custodia de los tokens, whitelists y filtros, escaneo de correos nuevos y extracción de reservas. | RF-02 a RF-07 | RE-2, SE-2, R-2 |
+| **Proveedores** | Un adaptador por proveedor de viaje. Obtiene detalles de reservas y recibe o consulta actualizaciones y cancelaciones. | RF-08, RF-09 | RE-1, IN-1, EV-1, R-1 |
+| **Viajes** | Fuente de verdad de reservas y viajes: alta, modificación y baja manual, agrupación en viajes, archivado y consultas del panel. | RF-10, RF-12 a RF-15 | RE-3, ES-1 |
+| **Compartir** | Itinerarios compartidos y control de acceso por itinerario y por persona. | RF-16, RF-17 | SE-1 |
+| **Comunicaciones** | Comunicaciones salientes: derivación de casos a la agencia, notificaciones al usuario y publicación en redes sociales. | RF-11, RF-18, RF-20 | — |
+| **Analítica** | Recibe los eventos, los anonimiza y los guarda en un almacén separado para las consultas del equipo de datos. | RF-21, RF-22 | RE-5 |
+
+### 5.2 Otros elementos
+| Elemento | Responsabilidad |
+|----------|-----------------|
+| **App web (SPA)** y **apps móviles** | Interfaz de los viajeros y de las personas con itinerarios compartidos. |
+| **API Gateway** | Único punto de entrada: valida tokens y enruta hacia los servicios. También recibe las notificaciones (webhooks) de los proveedores de viaje. |
+| **Broker de eventos** | Transporta los eventos entre servicios (publicación-suscripción). |
+| **Proveedor de identidad** | Componente externo: registro, inicio de sesión y emisión de tokens (OpenID Connect). |
+
+### 5.3 Eventos principales
+| Evento | Publica | Consumen |
+|--------|---------|----------|
+| `ReservaDetectada` | Correo | Viajes, Analítica |
+| `ReservaActualizada` / `ReservaCancelada` | Proveedores | Viajes, Analítica |
+| `ViajeActualizado` | Viajes | Compartir, Comunicaciones, Analítica |
+
+### 5.4 Interfaces
+- **Externas (clientes → gateway → servicios):** REST + JSON, documentadas con **OpenAPI** antes de implementar (R-3).
+- **Entre servicios:** eventos en JSON, documentados con **AsyncAPI** (R-3).
+- El detalle de cada interfaz se define en la Iteración 2.
+
+### 5.5 Tecnologías elegidas en esta iteración
+| Decisión | Alternativas descartadas | Justificación |
+|----------|-------------------------|---------------|
+| **Apache Kafka** como broker de eventos | RabbitMQ | Kafka conserva los eventos (log persistente): un consumidor nuevo, como el chatbot (IA-7) o la analítica, puede reprocesar el historial. Soporta el volumen de una disrupción (ES-1) y mantiene el orden por clave (por ejemplo, por reserva). RabbitMQ es más simple, pero borra los mensajes una vez consumidos. |
+| **Contenedores Docker**, uno por servicio | Máquinas virtuales | Cada servicio se despliega y escala por separado, y el mismo contenedor corre igual en la notebook (prototipo) y en la nube. |
+
+### 5.6 Pendientes generados por esta iteración
+| ID | Pendiente | Se resuelve en |
+|----|-----------|----------------|
+| IA-8 | Elegir lenguaje y framework del backend (Java + Spring Boot o Go). | Iteración 2 |
+| IA-9 | Elegir la tecnología del API Gateway y del proveedor de identidad. | Iteración 4 |
+| IA-10 | Elegir el proveedor de nube y la estrategia de despliegue en varias regiones. | Iteración 3 |
+
+### 5.7 Chequeo contra el diagrama de contexto
+| Interacción externa | Elemento responsable |
+|---------------------|---------------------|
+| Viajero (web y móvil) | App web / apps móviles → API Gateway |
+| Persona con itinerario compartido | App web → API Gateway → Compartir |
+| Equipo de datos | Analítica |
+| Proveedores de correo | Correo |
+| Proveedores de viaje | Proveedores (consultas) y API Gateway → Proveedores (notificaciones) |
+| Agencia de viajes preferida | Comunicaciones |
+| Redes sociales | Comunicaciones |
+
+Todas las interacciones del diagrama de contexto tienen un elemento responsable.
+
+> **IA-7 (chatbot):** en la 2da entrega se suma como un servicio nuevo que consulta a Viajes, deriva casos mediante Comunicaciones y se suscribe a los eventos existentes, sin modificar los servicios actuales.
