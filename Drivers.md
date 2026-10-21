@@ -129,3 +129,4 @@ R-1 (APIs estándar), R-2 (acceso al correo solo con OAuth), R-3 (contratos defi
 | IA-4 | Trazabilidad entre drivers, ADRs, specs y código (EV-2). |
 | IA-5 | Aprovechar los conocimientos del equipo (Java, Go, JavaScript) para reducir el riesgo de construir el prototipo. |
 | IA-6 | Evitar acumular deuda técnica no planificada: cada decisión se registra en un ADR con sus consecuencias. |
+| IA-7 | Facilitar la incorporación del módulo avanzado (chatbot) en la 2da entrega, sin rediseñar lo existente. |
