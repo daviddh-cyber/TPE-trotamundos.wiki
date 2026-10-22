@@ -290,3 +290,40 @@ flowchart LR
 | [[ADR 002 Comunicación híbrida]] | Comunicación entre servicios |
 | [[ADR 003 API Gateway]] | Punto de entrada |
 | [[ADR 004 Apache Kafka como broker de eventos]] | Tecnología del broker |
+
+
+## Paso 7: Analizar el diseño y revisar el objetivo
+
+### 7.1 ¿Se cumplió el objetivo?
+**Sí.** El sistema quedó estructurado en 7 microservicios de grano grueso, con un API Gateway como único punto de entrada y comunicación híbrida (REST y eventos sobre Kafka). Todas las interacciones del diagrama de contexto tienen un elemento responsable (sección 5.7). IA-1 queda **completamente resuelta**.
+
+### 7.2 Análisis de los drivers principales
+| Driver | Cómo lo soporta la estructura | Qué falta |
+|--------|-------------------------------|-----------|
+| RE-2 (correo en ≤ 5 min) | El servicio Correo escala de forma independiente y publica las reservas como eventos, sin competir con la atención de los viajeros. | Estrategia para revisar ~7,5 M de buzones dentro de los límites de los proveedores de correo (Iteración 3). |
+| ES-1 (picos de 10x) | Los servicios escalan por separado; el broker encola la ola de actualizaciones. | Escalado automático y priorización de funciones críticas (Iteración 3). |
+| DI-2 (caída de una región) | Los servicios son contenedores independientes, desplegables en cualquier región. | Despliegue multirregión y replicación de datos (Iteración 3, IA-10). |
+
+### 7.3 Riesgos identificados
+| ID | Riesgo | Se trata en |
+|----|--------|-------------|
+| RI-1 | Si el servicio Correo revisa los buzones consultándolos periódicamente, **podría** superar los límites de uso de Gmail y Outlook y no cumplir RE-2. | Iteración 3 |
+| RI-2 | El API Gateway es un punto único de entrada; si falla, **podría** dejar todo el sistema inaccesible (DI-1, DI-2). | Iteración 3 |
+| RI-3 | 7 servicios más Kafka son mucha infraestructura para el plazo; **podría** impedir terminar el prototipo (R-4). | Alcance del prototipo: implementar solo 2 o 3 servicios. |
+| RI-4 | Con consistencia eventual, un cambio tarda en verse en todos los servicios; el panel **podría** mostrar datos desactualizados por unos segundos. | Aceptado: está dentro del margen de 5 minutos de RE-1 y RE-2. |
+
+### 7.4 Design Kanban al final de la Iteración 1
+| Not yet addressed | Partially addressed | Completely addressed |
+|-------------------|---------------------|----------------------|
+| RE-3, DI-2, US-3<br>IA-2, IA-3, IA-8, IA-9, IA-10 | RF-01, RF-02, RF-03, RF-04, RF-08, RF-09, RF-12, RF-13<br>RE-1, RE-2, ES-1, DI-1, IN-1, SE-1, SE-2, EV-1<br>R-1, R-2, R-3, R-4<br>IA-4, IA-5, IA-6, IA-7 | IA-1 |
+
+**Movimientos principales:**
+- **IA-1 → Completely:** la estructura general quedó definida.
+- **Requerimientos Must → Partially:** cada uno tiene un servicio responsable, pero falta su diseño interno (Iteración 2).
+- **RE-1, RE-2, ES-1, DI-1 → Partially:** la estructura los hace posibles (servicios independientes y eventos), pero faltan las tácticas específicas.
+- **SE-1, SE-2 → Partially:** gateway, proveedor de identidad, red privada y TLS; falta el cifrado de datos almacenados y el control de acceso por itinerario.
+- **IA-7 → Partially:** el chatbot puede sumarse como un servicio nuevo, pero se confirma recién al diseñarlo en la 2da entrega.
+- **Nuevas inquietudes:** IA-8, IA-9 e IA-10 surgieron durante esta iteración.
+
+### 7.5 Próxima iteración
+La **Iteración 2** se enfoca en la funcionalidad primaria: el modelo de dominio (Viaje, Reserva, etc.), el diseño interno de los servicios y la elección del lenguaje y framework del backend (IA-8).
