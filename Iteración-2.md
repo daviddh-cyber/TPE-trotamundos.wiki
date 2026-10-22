@@ -312,3 +312,11 @@ sequenceDiagram
 - **Paso 12:** si Kafka entrega el evento dos veces, el segundo se descarta (idempotencia).
 - **RE-1:** el recorrido completo son pocos pasos asíncronos, muy por debajo del límite de 5 minutos.
 - Este recorrido es el que implementa el **prototipo**.
+
+
+### 6.4 Decisiones registradas
+| ADR | Decisión |
+|-----|----------|
+| [[ADR 005 Java y Spring Boot]] | Lenguaje y framework del backend |
+| [[ADR 006 Modelo de reservas extensible]] | Modelo de reservas con núcleo común y detalles por tipo |
+| [[ADR 007 Capas y patrón Adaptador]] | Organización interna de los servicios |
