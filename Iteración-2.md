@@ -320,3 +320,43 @@ sequenceDiagram
 | [[ADR 005 Java y Spring Boot]] | Lenguaje y framework del backend |
 | [[ADR 006 Modelo de reservas extensible]] | Modelo de reservas con núcleo común y detalles por tipo |
 | [[ADR 007 Capas y patrón Adaptador]] | Organización interna de los servicios |
+
+
+## Paso 7: Analizar el diseño y revisar el objetivo
+
+### 7.1 ¿Se cumplió el objetivo?
+**Sí.** Quedaron definidos el modelo de dominio, la organización interna de Viajes, Proveedores y Correo, sus interfaces (REST y eventos) y el lenguaje del backend. Con esto queda todo lo necesario para iniciar el prototipo.
+
+### 7.2 Cobertura de la funcionalidad primaria
+| Requerimiento | Cómo se resuelve | Estado |
+|---------------|------------------|--------|
+| RF-01 | Proveedor de identidad + servicio Cuentas. | Partially: falta elegir la tecnología (IA-9). |
+| RF-02, RF-04 | `CuentasCorreoController`, `ConectorCorreo` y `ExtractorReservas` en Correo. | Completely |
+| RF-03 | `EscaneoService` en Correo. | Partially: la estrategia de escaneo a escala depende del riesgo RI-1 (Iteración 3). |
+| RF-08, RF-09 | `MonitoreoService` + `AdaptadorProveedor`; recorrido completo en el diagrama 6.3. | Completely |
+| RF-12 | Endpoints `POST`, `PUT` y `DELETE /v1/reservas`. | Completely |
+| RF-13 | `AgrupacionService` + regla de agrupación (sección 5.3). | Completely |
+
+### 7.3 Riesgos identificados
+| ID | Riesgo | Se trata en |
+|----|--------|-------------|
+| RI-5 | Como los detalles de cada tipo se validan con un esquema y no con el compilador, un error en un esquema **podría** detectarse recién en ejecución. | Pruebas automáticas de los esquemas en el prototipo. |
+| RI-6 | Los webhooks de los proveedores llegan desde internet; si la clave de un proveedor se filtra, alguien **podría** enviar actualizaciones falsas. | Iteración 4 (seguridad). |
+
+Siguen abiertos de la Iteración 1: RI-1 (límites de los proveedores de correo) y RI-2 (gateway como punto único de falla), ambos para la Iteración 3.
+
+### 7.4 Design Kanban al final de la Iteración 2
+| Not yet addressed | Partially addressed | Completely addressed |
+|-------------------|---------------------|----------------------|
+| RE-3, DI-2, US-3<br>IA-2, IA-3, IA-9, IA-10 | RF-01, RF-03<br>RE-1, RE-2, ES-1, DI-1, SE-1, SE-2<br>R-3, R-4<br>IA-4, IA-6, IA-7 | IA-1, IA-5, IA-8<br>RF-02, RF-04, RF-08, RF-09, RF-12, RF-13<br>IN-1, EV-1<br>R-1, R-2 |
+
+**Movimientos principales:**
+- **RF-02, RF-04, RF-08, RF-09, RF-12, RF-13 → Completely:** cada uno tiene diseño interno, interfaces y responsable.
+- **IA-5, IA-8 → Completely:** se eligió Java + Spring Boot ([[ADR 005 Java y Spring Boot]]).
+- **IN-1, EV-1 → Completely (a nivel de diseño):** sumar un proveedor o un tipo de reserva no requiere modificar el núcleo ([[ADR 006 Modelo de reservas extensible]], [[ADR 007 Capas y patrón Adaptador]]).
+- **R-1, R-2 → Completely:** los adaptadores usan las APIs estándar de cada proveedor, y el acceso al correo se resuelve con OAuth en `ConectorCorreo`.
+- **RE-1 sigue en Partially:** el recorrido está diseñado, pero la medida (≤ 5 minutos) se verifica con el prototipo.
+- **R-3 sigue en Partially:** las interfaces están definidas; se completa al publicar las especificaciones OpenAPI y AsyncAPI en el repositorio.
+
+### 7.5 Próxima iteración
+La **Iteración 3** se enfoca en los drivers principales de calidad: RE-2, ES-1 y DI-2, junto con RE-3, DI-1 y US-3. También resuelve los riesgos RI-1 y RI-2 y las inquietudes IA-2 (observabilidad) e IA-10 (nube y multirregión).
