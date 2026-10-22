@@ -18,3 +18,9 @@ Trabajo Práctico Especial – Facultad de Ciencias Exactas (UNICEN)
 
 ### ADD
 - [[Iteración 1]]
+
+### ADRs
+- [[ADR 001 Microservicios de grano grueso]]
+- [[ADR 002 Comunicación híbrida]]
+- [[ADR 003 API Gateway]]
+- [[ADR 004 Apache Kafka como broker de eventos]]
