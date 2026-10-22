@@ -99,3 +99,56 @@ Esto aplica la táctica de integrabilidad *adaptar la interfaz* (Bass, cap. 7) y
 - **B. Go:** más liviano y rápido para arrancar, pero el equipo lo conoce menos.
 
 **Decisión: A. Java + Spring Boot.** El conocimiento del equipo y el soporte del ecosistema pesan más que el consumo de recursos, que se mitiga levantando en el prototipo solo los servicios necesarios.
+
+
+## Paso 5: Instanciar los elementos y asignar responsabilidades
+
+### 5.1 Tecnologías
+| Decisión | Descartado | Justificación |
+|----------|------------|---------------|
+| **Java 21 + Spring Boot 3** | Go | Ver decisión 4.4. |
+| **PostgreSQL**, una base por servicio | MongoDB | Viajes y Reservas tienen relaciones y se consultan por usuario y fechas, lo que encaja con una base relacional. Los detalles de cada tipo de reserva (decisión 4.3) se guardan en una columna JSONB, que da flexibilidad sin perder las relaciones. |
+| **Spring Kafka** para publicar y consumir eventos | Cliente de Kafka sin framework | Se integra con Spring y resuelve la configuración de consumidores, reintentos y serialización JSON. |
+| **OpenAPI 3** + generador de código | Escribir los controladores a mano | La spec se escribe primero y genera las interfaces de los controladores: el código no puede desviarse del contrato (R-3, EV-2). |
+| **Docker Compose** para levantar el prototipo | Kubernetes local | Alcanza para correr Kafka y los servicios en una notebook. Kubernetes agrega complejidad que el prototipo no necesita (R-4). |
+
+### 5.2 Responsabilidades por capa
+
+**Servicio Viajes**
+| Capa | Elementos | Responsabilidad |
+|------|-----------|-----------------|
+| API | `ViajesController`, `ReservasController` | Endpoints REST del panel (consultas) y de la gestión manual de reservas (RF-12). |
+| API | `EventosReservaConsumer` | Consume `ReservaDetectada`, `ReservaActualizada` y `ReservaCancelada` desde Kafka. |
+| Servicios | `ReservaService` | Alta, modificación y baja de reservas, sin importar si vienen del correo, de un proveedor o del usuario. |
+| Servicios | `AgrupacionService` | Asigna cada reserva a un viaje (RF-13) y archiva los viajes finalizados (RF-15). |
+| Dominio | `Viaje`, `Reserva` | Entidades del modelo (ver paso 6). |
+| Datos | `ViajeRepository`, `ReservaRepository` | Acceso a PostgreSQL. |
+| Datos | `EventoPublisher` | Publica `ReservaRegistrada` y `ViajeActualizado`. |
+
+**Servicio Proveedores**
+| Capa | Elementos | Responsabilidad |
+|------|-----------|-----------------|
+| API | `WebhookController` | Recibe las notificaciones de cambios de los proveedores (RF-09). |
+| API | `EventosReservaConsumer` | Consume `ReservaRegistrada` para empezar a monitorear la reserva. |
+| Servicios | `MonitoreoService` | Obtiene los detalles de la reserva (RF-08) y traduce los cambios recibidos al modelo común. |
+| Integración | `AdaptadorProveedor` (interfaz) + una implementación por proveedor | Traduce el formato de cada proveedor al modelo común (decisión 4.2, IN-1). |
+| Dominio | `ReservaMonitoreada` | Asocia proveedor + código de reserva con el usuario dueño. |
+| Datos | `ReservaMonitoreadaRepository`, `EventoPublisher` | Acceso a PostgreSQL y publicación de `ReservaActualizada` y `ReservaCancelada`. |
+
+**Servicio Correo**
+| Capa | Elementos | Responsabilidad |
+|------|-----------|-----------------|
+| API | `CuentasCorreoController`, `FiltrosController` | Vincular y desvincular cuentas (RF-02); gestionar whitelists y filtros (RF-06, RF-07). |
+| Servicios | `EscaneoService` | Revisa los correos nuevos de cada cuenta (RF-03) aplicando los filtros. |
+| Servicios | `ExtractorReservas` | Extrae los datos de la reserva de un correo de viaje (RF-04). |
+| Integración | `ConectorCorreo` (interfaz) + `ConectorGmail`, `ConectorOutlook` | Acceso a cada proveedor de correo con OAuth (R-2). |
+| Dominio | `CuentaCorreo`, `ReglaFiltro` | Cuenta vinculada (con su token cifrado) y reglas de filtrado. |
+| Datos | `CuentaCorreoRepository`, `EventoPublisher` | Acceso a PostgreSQL y publicación de `ReservaDetectada`. |
+
+### 5.3 Regla de agrupación en viajes (RF-13)
+Una reserva nueva se asigna a un viaje activo del mismo usuario si sus fechas se superponen con las del viaje o están a menos de 2 días de ellas. Si no hay ninguno, se crea un viaje nuevo, con nombre y fechas tomados de la reserva. El usuario puede corregir la agrupación a mano (RF-14).
+
+> **Supuesto S-14:** el margen de 2 días cubre los traslados y las noches de llegada. Es un valor inicial, ajustable.
+
+### 5.4 Refinamiento de los eventos de la Iteración 1
+Al diseñar el interior de los servicios apareció un caso no contemplado: **Proveedores necesita saber qué reservas monitorear**, incluidas las cargadas a mano. Se agrega el evento **`ReservaRegistrada`**, que Viajes publica cada vez que registra una reserva (venga del correo o del usuario). Proveedores lo consume y empieza a monitorearla.
