@@ -152,3 +152,53 @@ Una reserva nueva se asigna a un viaje activo del mismo usuario si sus fechas se
 
 ### 5.4 Refinamiento de los eventos de la Iteración 1
 Al diseñar el interior de los servicios apareció un caso no contemplado: **Proveedores necesita saber qué reservas monitorear**, incluidas las cargadas a mano. Se agrega el evento **`ReservaRegistrada`**, que Viajes publica cada vez que registra una reserva (venga del correo o del usuario). Proveedores lo consume y empieza a monitorearla.
+
+
+### 5.5 Interfaces externas (REST, a través del API Gateway)
+Todas las rutas se versionan con `/v1`, requieren un token válido (salvo los webhooks, que se autentican con una clave por proveedor) y usan JSON.
+
+**Servicio Viajes**
+| Método y ruta | Descripción | Respuestas |
+|---------------|-------------|------------|
+| `GET /v1/viajes` | Lista los viajes activos del usuario, con sus reservas (RF-13, RE-3). | 200 |
+| `GET /v1/viajes/{id}` | Detalle de un viaje. | 200, 404 |
+| `POST /v1/reservas` | Alta manual de una reserva (RF-12). | 201, 400 |
+| `PUT /v1/reservas/{id}` | Modificación manual (RF-12). | 200, 400, 404 |
+| `DELETE /v1/reservas/{id}` | Baja manual (RF-12). | 204, 404 |
+
+**Servicio Proveedores**
+| Método y ruta | Descripción | Respuestas |
+|---------------|-------------|------------|
+| `POST /v1/webhooks/{proveedor}` | Recibe una actualización o cancelación desde un proveedor (RF-09). | 202, 400, 401 |
+
+**Servicio Correo**
+| Método y ruta | Descripción | Respuestas |
+|---------------|-------------|------------|
+| `POST /v1/cuentas-correo` | Inicia la vinculación de una cuenta: devuelve la URL de autorización OAuth del proveedor (RF-02). | 201 |
+| `DELETE /v1/cuentas-correo/{id}` | Desvincula la cuenta y elimina su token (RF-02, SE-3). | 204, 404 |
+| `GET /v1/filtros`, `POST /v1/filtros`, `DELETE /v1/filtros/{id}` | Gestión de whitelists y filtros (RF-06, RF-07). | 200, 201, 204 |
+
+### 5.6 Interfaces entre servicios (eventos en Kafka)
+Todos los eventos comparten un **sobre común**:
+
+| Campo | Descripción |
+|-------|-------------|
+| `eventoId` | Identificador único. Los consumidores lo usan para ignorar eventos repetidos. |
+| `tipo` | Nombre del evento (por ejemplo, `ReservaActualizada`). |
+| `ocurridoEn` | Fecha y hora en que ocurrió el cambio. |
+| `usuarioId` | Usuario dueño de la reserva o del viaje. |
+| `datos` | Contenido propio de cada evento. |
+
+| Evento | Publica | Consumen | Contenido de `datos` | Clave de partición |
+|--------|---------|----------|----------------------|--------------------|
+| `ReservaDetectada` | Correo | Viajes, Analítica | Núcleo de la reserva (tipo, proveedor, código, fechas, origen, destino) + detalles. | proveedor + código |
+| `ReservaRegistrada` | Viajes | Proveedores, Analítica | `reservaId` + proveedor y código. | proveedor + código |
+| `ReservaActualizada` | Proveedores | Viajes, Analítica | Proveedor, código y campos modificados. | proveedor + código |
+| `ReservaCancelada` | Proveedores | Viajes, Analítica | Proveedor, código y motivo. | proveedor + código |
+| `ViajeActualizado` | Viajes | Compartir, Comunicaciones, Analítica | `viajeId` y resumen del cambio. | `viajeId` |
+
+**Clave de partición:** todos los eventos de una misma reserva usan la misma clave, así Kafka los entrega en el orden en que ocurrieron ([[ADR 004 Apache Kafka como broker de eventos]]).
+
+**Eventos repetidos:** Kafka puede entregar un evento más de una vez. Los consumidores guardan los `eventoId` ya procesados y descartan los repetidos (operaciones idempotentes).
+
+> Las especificaciones completas (OpenAPI para las APIs, AsyncAPI para los eventos) se publican en el repositorio de código, junto con el prototipo (R-3).
