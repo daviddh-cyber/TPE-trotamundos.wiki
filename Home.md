@@ -25,3 +25,6 @@ Trabajo Práctico Especial – Facultad de Ciencias Exactas (UNICEN)
 - [[ADR 002 Comunicación híbrida]]
 - [[ADR 003 API Gateway]]
 - [[ADR 004 Apache Kafka como broker de eventos]]
+- [[ADR 005 Java y Spring Boot]]
+- [[ADR 006 Modelo de reservas extensible]]
+- [[ADR 007 Capas y patrón Adaptador]]
