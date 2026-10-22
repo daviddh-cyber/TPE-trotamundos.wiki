@@ -23,3 +23,16 @@ Esta iteración define el modelo de dominio, la organización interna de los ser
 | IN-1 | Agregar un proveedor nuevo debe requerir solo un adaptador nuevo. |
 | RE-1 | El recorrido de una actualización debe ser corto, sin pasos innecesarios. |
 | R-4 | El diseño interno debe ser simple para poder prototiparlo en el plazo. |
+
+
+## Paso 3: Elegir los elementos a refinar
+
+| Elemento | Tipo de refinamiento | Justificación |
+|----------|----------------------|---------------|
+| Servicio **Viajes** | Descomposición | Es la fuente de verdad de reservas y viajes: concentra RF-12 y RF-13 y recibe todos los eventos de reservas. |
+| Servicio **Proveedores** | Descomposición | Resuelve RF-08 y RF-09. Su estructura interna determina cuánto cuesta sumar un proveedor nuevo (IN-1). |
+| Servicio **Correo** | Descomposición | Resuelve RF-02, RF-03 y RF-04: vinculación OAuth, escaneo y extracción de reservas. |
+
+**No se refinan en esta iteración:**
+- **Cuentas:** RF-01 se resuelve delegando la autenticación al proveedor de identidad (Iteración 1); el servicio solo guarda el perfil y las preferencias.
+- **Compartir, Comunicaciones y Analítica:** no tienen requerimientos Must. Su estructura queda definida a nivel general por la Iteración 1.
