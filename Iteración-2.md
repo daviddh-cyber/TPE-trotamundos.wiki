@@ -202,3 +202,113 @@ Todos los eventos comparten un **sobre común**:
 **Eventos repetidos:** Kafka puede entregar un evento más de una vez. Los consumidores guardan los `eventoId` ya procesados y descartan los repetidos (operaciones idempotentes).
 
 > Las especificaciones completas (OpenAPI para las APIs, AsyncAPI para los eventos) se publican en el repositorio de código, junto con el prototipo (R-3).
+
+
+## Paso 6: Bosquejar vistas y registrar decisiones
+
+### 6.1 Modelo de dominio del servicio Viajes
+```mermaid
+classDiagram
+    direction LR
+    class Viaje {
+        UUID id
+        UUID usuarioId
+        String nombre
+        String destino
+        LocalDate fechaInicio
+        LocalDate fechaFin
+        EstadoViaje estado
+        +agregarReserva(Reserva)
+        +archivar()
+    }
+    class Reserva {
+        UUID id
+        TipoReserva tipo
+        String proveedor
+        String codigo
+        LocalDateTime fechaInicio
+        LocalDateTime fechaFin
+        String origen
+        String destino
+        EstadoReserva estado
+        FuenteReserva fuente
+        JSON detalles
+        Instant ultimaActualizacion
+        +aplicarActualizacion(cambios)
+        +cancelar()
+    }
+    class TipoReserva {
+        <<enumeration>>
+        VUELO
+        HOTEL
+        AUTO
+    }
+    class EstadoReserva {
+        <<enumeration>>
+        CONFIRMADA
+        PENDIENTE_REVISION
+        CANCELADA
+    }
+    class FuenteReserva {
+        <<enumeration>>
+        CORREO
+        PROVEEDOR
+        MANUAL
+    }
+    class EstadoViaje {
+        <<enumeration>>
+        ACTIVO
+        ARCHIVADO
+    }
+    Viaje "1" --> "*" Reserva : contiene
+    Reserva ..> TipoReserva
+    Reserva ..> EstadoReserva
+    Reserva ..> FuenteReserva
+    Viaje ..> EstadoViaje
+```
+
+- **Núcleo común + detalles (decisión 4.3):** los campos de `Reserva` son los que comparten todos los tipos. Lo específico de cada tipo (número de vuelo, tipo de habitación) va en `detalles`.
+- **EV-1:** agregar trenes = sumar `TREN` a `TipoReserva` y definir su esquema de detalles. Las demás clases no cambian.
+- **Entidades con comportamiento:** `Reserva` sabe aplicar una actualización y cancelarse, y `Viaje` sabe archivarse. La lógica vive en el dominio, no dispersa en los servicios.
+
+### 6.2 Vista de módulos
+La descomposición en módulos de Viajes, Proveedores y Correo se documenta en las tablas de responsabilidades por capa de la **sección 5.2**: capa API → servicios → dominio → datos, más la capa de integración con adaptadores en Proveedores y Correo.
+
+### 6.3 Diagrama de secuencia: actualización de una reserva desde un proveedor (RF-09, RE-1)
+```mermaid
+sequenceDiagram
+    autonumber
+    participant AL as Aerolínea
+    participant GW as API Gateway
+    box Servicio Proveedores
+        participant WC as WebhookController
+        participant MS as MonitoreoService
+        participant AD as AdaptadorAerolinea
+    end
+    participant K as Kafka
+    box Servicio Viajes
+        participant EC as EventosReservaConsumer
+        participant RS as ReservaService
+    end
+
+    AL->>GW: POST /v1/webhooks/aerolinea (cambio de horario)
+    GW->>WC: reenvía (clave del proveedor válida)
+    WC->>MS: procesarNotificacion(proveedor, datos)
+    MS->>AD: traducir(datos)
+    AD-->>MS: cambio en el modelo común
+    MS->>MS: buscar ReservaMonitoreada (obtiene usuarioId)
+    MS->>K: publica ReservaActualizada (clave: proveedor + código)
+    WC-->>GW: 202 Accepted
+    GW-->>AL: 202 Accepted
+    K-->>EC: ReservaActualizada
+    EC->>RS: aplicarActualizacion(evento)
+    RS->>RS: ¿eventoId ya procesado? Si sí, se descarta
+    RS->>RS: actualiza la reserva y guarda en PostgreSQL
+    RS->>K: publica ViajeActualizado
+```
+
+- **Pasos 1 a 9:** Proveedores responde `202 Accepted` apenas publica el evento, sin esperar a que Viajes lo procese. La aerolínea no depende de la velocidad del resto del sistema.
+- **Paso 4:** el adaptador traduce el formato propio de la aerolínea al modelo común (decisión 4.2, IN-1).
+- **Paso 12:** si Kafka entrega el evento dos veces, el segundo se descarta (idempotencia).
+- **RE-1:** el recorrido completo son pocos pasos asíncronos, muy por debajo del límite de 5 minutos.
+- Este recorrido es el que implementa el **prototipo**.
