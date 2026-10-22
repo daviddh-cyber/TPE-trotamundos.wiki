@@ -282,3 +282,11 @@ flowchart LR
 **Leyenda (ambas vistas):** azul = microservicios de Trotamundos; violeta = infraestructura (gateway y broker); celeste = clientes; gris = sistemas y componentes externos. Línea continua = petición síncrona (request-response); línea punteada = evento asíncrono (publicación-suscripción). Cada microservicio tiene su propia base de datos, que no se dibuja para simplificar.
 
 **Ejemplo de recorrido:** una aerolínea cambia el horario de un vuelo → notifica al API Gateway (webhook) → Proveedores publica `ReservaActualizada` → Viajes actualiza la reserva y publica `ViajeActualizado` → Comunicaciones avisa al usuario y Analítica registra el cambio. El viajero ve la reserva actualizada la próxima vez que consulta su panel (RE-1).
+
+### 6.3 Decisiones registradas
+| ADR | Decisión |
+|-----|----------|
+| [[ADR 001 Microservicios de grano grueso]] | Estilo general del backend |
+| [[ADR 002 Comunicación híbrida]] | Comunicación entre servicios |
+| [[ADR 003 API Gateway]] | Punto de entrada |
+| [[ADR 004 Apache Kafka como broker de eventos]] | Tecnología del broker |
