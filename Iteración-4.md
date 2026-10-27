@@ -217,3 +217,13 @@ sequenceDiagram
 - **Pasos 1 a 6:** la respuesta es siempre la misma (`202`), esté o no invitado el correo. Así no se revela quién está invitado a un itinerario (táctica *limitar la exposición*). Si el correo no está invitado, no se envía ningún código y el intento queda en la auditoría.
 - **Pasos 7 a 11:** solo quien recibe el código en el correo invitado puede obtener la sesión. Un link reenviado no alcanza (táctica *autenticar actores*).
 - **Pasos 12 a 17:** cada consulta vuelve a verificar que la invitación siga vigente. Si el viajero la revocó (RF-17), el acceso se corta en la siguiente consulta (táctica *autorizar actores*).
+
+
+### 6.2 Decisiones registradas
+| ADR | Decisión |
+|-----|----------|
+| [[ADR 011 Acceso de invitados con verificación del correo]] | Acceso a itinerarios compartidos (SE-1) |
+| [[ADR 012 Cifrado de tokens con gestor de claves]] | Protección de los tokens de correo (SE-2) |
+| [[ADR 013 Cognito y Spring Cloud Gateway]] | Proveedor de identidad y API Gateway (RF-01, IA-9) |
+
+La firma HMAC de los webhooks (decisión 4.4) se registra en esta página, junto con la deuda técnica del prototipo.
