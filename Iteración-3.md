@@ -35,3 +35,54 @@
 | **Todos los servicios** | Mejora | Deben poder medirse en producción (IA-2). |
 
 En términos de Bass et al., esta iteración trabaja sobre todo la **estructura de asignación** (*allocation*): la relación entre los componentes de software y la infraestructura donde se ejecutan.
+
+
+## Paso 4: Elegir los conceptos de diseño (tácticas)
+
+Las tácticas siguen los catálogos de *Software Architecture in Practice* (Bass et al., 4ta ed.): rendimiento (cap. 9) y disponibilidad (cap. 4).
+
+Escala: **++** favorece mucho · **+** favorece · **0** neutro · **−** perjudica · **−−** perjudica mucho.
+
+### Decisión 4.1: Detección de correos nuevos (RE-2, riesgo RI-1)
+
+**El problema en números:** para cumplir los 5 minutos de RE-2 revisando cada buzón periódicamente, habría que consultar ~7,5 M de buzones cada 5 minutos: **7.500.000 / 300 s = ~25.000 consultas por segundo** a Gmail y Outlook, la mayoría para no encontrar nada nuevo.
+
+| Driver | A. Consulta periódica de todos los buzones | B. Notificaciones push de los proveedores de correo | C. Push + consulta de respaldo poco frecuente |
+|--------|:---:|:---:|:---:|
+| RE-2 (≤ 5 min) | − | ++ | ++ |
+| RI-1 (límites de los proveedores) | −− | ++ | + |
+| Confiabilidad (no perder correos) | + | − | ++ |
+| R-4 (complejidad) | + | 0 | − |
+
+- **A. Consulta periódica:** simple, pero genera ~25.000 consultas por segundo y choca con los límites de uso de los proveedores.
+- **B. Push:** Gmail y Outlook pueden **avisar** cuando llega un correo nuevo a un buzón. Trotamundos solo revisa los buzones con novedades. Si se pierde un aviso, ese correo no se procesa.
+- **C. Push + respaldo:** igual que B, más una revisión de cada buzón cada 6 horas para recuperar avisos perdidos.
+
+**Decisión: C. Push + consulta de respaldo.** Aplica la táctica de rendimiento **controlar la demanda de recursos**: solo se trabaja cuando hay un correo nuevo. Los avisos llegan al API Gateway, el servicio Correo los encola en Kafka (tópico `correo.buzones-con-novedades`) y varias instancias de trabajo los procesan en paralelo (táctica **introducir concurrencia**).
+
+> **Supuesto S-15:** las suscripciones de notificación vencen y deben renovarse periódicamente (en Gmail, cada 7 días). El servicio Correo las renueva automáticamente.
+
+### Decisión 4.2: Escalabilidad y tiempo de respuesta del panel (ES-1, RE-3)
+
+| Driver | A. Capacidad fija dimensionada para el pico | B. Escalado automático | C. Escalado automático + caché del panel + degradación |
+|--------|:---:|:---:|:---:|
+| ES-1 (pico de 10x) | + | + | ++ |
+| RE-3 (p95 ≤ 800 ms) | + | + | ++ |
+| Costo | −− | + | + |
+| R-4 (complejidad) | + | 0 | − |
+
+- **A. Capacidad fija:** se paga todo el tiempo la capacidad de una disrupción que ocurre pocas veces al año.
+- **B. Escalado automático:** el orquestador agrega instancias cuando sube la carga y las quita cuando baja.
+- **C. B + caché + degradación:** además, las respuestas del panel se guardan en una caché, y ante una disrupción se apagan las funciones no críticas.
+
+**Decisión: C.** Combina estas tácticas de Bass:
+
+| Táctica | Aplicación en Trotamundos | Drivers |
+|---------|---------------------------|---------|
+| **Mantener múltiples copias de los cómputos** | Varias instancias de cada servicio detrás de un balanceador de carga. | ES-1, RE-3 |
+| **Aumentar los recursos** (escalado automático) | El orquestador suma instancias según la carga: CPU para los servicios con API, y cantidad de eventos pendientes en Kafka para los consumidores. | ES-1 |
+| **Mantener múltiples copias de los datos** | Caché (Redis) del panel de cada usuario, que se invalida al recibir `ViajeActualizado`. Réplicas de lectura de la base de Viajes. | RE-3, ES-1 |
+| **Acotar el tamaño de las colas / limitar la respuesta** | La ola de actualizaciones de una disrupción queda en Kafka y se procesa al ritmo de los consumidores, sin perderse. | ES-1 |
+| **Priorizar eventos / degradación controlada** | Ante un pico, se pausan los consumidores no críticos (Analítica) y la publicación en redes sociales. Ver el panel y recibir actualizaciones siguen funcionando. | ES-1 |
+
+> **Por qué la caché no rompe RE-1:** se invalida apenas Viajes publica `ViajeActualizado`, y además expira sola a los 5 minutos. En el peor caso, el dato tarda lo mismo que permite RE-1.
