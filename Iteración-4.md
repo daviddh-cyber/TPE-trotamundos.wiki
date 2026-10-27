@@ -75,3 +75,66 @@ Escala: **++** favorece mucho · **+** favorece · **0** neutro · **−** perju
 - **Separar entidades** (resistir): las claves están en el gestor de claves, y los tokens solo en la base de Correo, separada del resto ([[ADR 001 Microservicios de grano grueso]]). Comprometer otro servicio no da acceso a los tokens.
 - **Limitar la exposición** (resistir): no se guardan los correos que no son de viaje (S-2), y Analítica solo recibe datos anonimizados (S-6).
 - **Revocar el acceso** (reaccionar): ante una filtración, se deshabilita la clave en el gestor y **todos los tokens quedan ilegibles al instante**. Después se revocan ante Gmail y Outlook y se pide a los usuarios que vuelvan a vincular sus cuentas. Cumple el límite de ≤ 1 hora de SE-2.
+
+
+### Decisión 4.3: Autenticación de usuarios y tecnologías del gateway y del proveedor de identidad (RF-01, IA-9)
+
+**Proveedor de identidad:**
+
+| Driver | A. Autenticación desarrollada por el equipo | B. Keycloak administrado por el equipo | C. Amazon Cognito (gestionado) |
+|--------|:---:|:---:|:---:|
+| RF-01, SE-1 (autenticación segura) | −− | ++ | ++ |
+| R-4 (esfuerzo) | −− | − | ++ |
+| Operación (actualizaciones, disponibilidad) | −− | − | ++ |
+
+**Decisión: C. Amazon Cognito.** Desarrollar autenticación propia es una fuente clásica de vulnerabilidades. Cognito implementa OpenID Connect, inicio de sesión con Google o Apple, segundo factor de autenticación y bloqueo ante intentos fallidos. Además, es coherente con la elección de AWS ([[Iteración 3]], decisión 4.6).
+
+**API Gateway:**
+
+| Driver | A. Amazon API Gateway | B. Spring Cloud Gateway dentro del clúster |
+|--------|:---:|:---:|
+| IA-5 (conocimientos del equipo) | 0 | ++ |
+| Coherencia con la vista de despliegue (gateway replicado en cada región) | + | ++ |
+| Esfuerzo de operación | ++ | + |
+
+**Decisión: B. Spring Cloud Gateway**, desplegado con varias instancias dentro del clúster de cada región, como muestra la vista de despliegue de la Iteración 3. Usa el mismo stack que los servicios ([[ADR 005 Java y Spring Boot]]). Por cada petición:
+1. Valida el token emitido por Cognito (firma y vencimiento).
+2. Agrega el identificador del usuario a la petición (el header `X-Usuario-Id` que usa el prototipo).
+3. Aplica un **límite de peticiones por usuario** (táctica *detectar denegación de servicio*): un cliente que abusa no degrada el servicio para el resto (ES-1).
+
+### Decisión 4.4: Autenticidad de los webhooks de los proveedores (RI-6)
+
+| Driver | A. Clave fija en un header (prototipo) | B. Firma HMAC de cada mensaje | C. TLS mutuo (certificados de cliente) |
+|--------|:---:|:---:|:---:|
+| RI-6 (clave filtrada) | −− | ++ | ++ |
+| Evitar mensajes repetidos maliciosamente | −− | ++ | − |
+| Facilidad de integración para los proveedores (IN-1) | ++ | + | −− |
+
+- **A. Clave fija:** si la clave se filtra (por ejemplo, en un log), cualquiera puede enviar notificaciones falsas indefinidamente.
+- **B. Firma HMAC:** el proveedor firma cada mensaje con un secreto compartido que **nunca viaja** en la petición, e incluye la fecha y hora en la firma. Trotamundos verifica la firma y rechaza mensajes con más de 5 minutos de antigüedad. Es el mecanismo estándar de los webhooks de la industria.
+- **C. TLS mutuo:** muy seguro, pero cada proveedor debe gestionar certificados, lo que encarece cada integración nueva (IN-1).
+
+**Decisión: B. Firma HMAC.** Aplica la táctica *verificar la integridad de los mensajes* (detectar). Una firma interceptada no sirve para otro mensaje ni pasados 5 minutos.
+
+> **Deuda técnica registrada (IA-6):** el prototipo usa la opción A (clave fija en `X-Clave-Proveedor`) por simplicidad (R-4). La migración a firma HMAC queda pendiente y solo afecta a `WebhookController` y `MonitoreoService` del servicio Proveedores.
+
+### Decisión 4.5: Resumen de tácticas por categoría
+Bass recomienda cubrir las cuatro categorías: detectar sin poder reaccionar o recuperarse es un diseño incompleto.
+
+| Categoría | Táctica | Aplicación en Trotamundos |
+|-----------|---------|---------------------------|
+| **Resistir** | Identificar y autenticar actores | Cognito (usuarios), código de un solo uso (invitados), firma HMAC (proveedores). |
+| | Autorizar actores | Gateway (token válido) + cada servicio (permisos sobre el recurso). |
+| | Limitar el acceso | Solo el gateway es accesible desde internet; servicios y bases en red privada ([[ADR 003 API Gateway]]). |
+| | Limitar la exposición | No se guardan correos que no son de viaje; Analítica recibe datos anonimizados. |
+| | Cifrar datos | TLS en tránsito; discos y copias cifrados; tokens cifrados en la aplicación. |
+| | Separar entidades | Una base por servicio; claves en un gestor separado. |
+| | Validar las entradas | Las specs OpenAPI validan cada petición antes de llegar a la lógica (prototipo: `@Valid` en las interfaces generadas). |
+| **Detectar** | Detectar denegación de servicio | Límite de peticiones por usuario en el gateway. |
+| | Verificar la integridad de los mensajes | Firma HMAC de los webhooks. |
+| | Detectar intrusiones | Alertas ante patrones anómalos, como muchos accesos denegados a itinerarios desde un mismo origen (sobre la observabilidad de la Iteración 3). |
+| **Reaccionar** | Revocar el acceso | Deshabilitar la clave de los tokens (SE-2); revocar invitaciones (RF-17); desvincular correos (SE-3). |
+| | Restringir el inicio de sesión | Bloqueo temporal tras varios intentos fallidos (Cognito). |
+| | Informar a los actores | Aviso al usuario ante un inicio de sesión desde un dispositivo nuevo; alerta al equipo ante una intrusión. |
+| **Recuperarse** | Auditar | Registro de accesos denegados, vinculaciones y desvinculaciones de correo. |
+| | Restaurar el servicio | Copias de seguridad cifradas y réplica en otra región ([[ADR 010 Despliegue multirregión]]). |
