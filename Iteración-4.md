@@ -178,3 +178,42 @@ Se usa **cifrado por sobres** (*envelope encryption*), el mecanismo estándar co
 | **AWS Secrets Manager** | Contraseñas y secretos en `application.yml` | Guarda y rota las contraseñas de las bases y los secretos HMAC de los proveedores. En el prototipo están en el archivo de configuración (R-4). |
 
 > Con esta iteración, el inquietud **IA-9** queda resuelta: Spring Cloud Gateway como API Gateway y Amazon Cognito como proveedor de identidad.
+
+
+## Paso 6: Bosquejar vistas y registrar decisiones
+
+### 6.1 Diagrama de secuencia: acceso de un invitado a un itinerario compartido (SE-1)
+```mermaid
+sequenceDiagram
+    autonumber
+    actor IN as Invitado
+    participant GW as API Gateway
+    box Servicio Compartir
+        participant AI as AccesoInvitadoController
+        participant VC as VerificacionCorreoService
+        participant AU as AutorizacionService
+    end
+    participant CO as Comunicaciones
+
+    IN->>GW: POST /v1/accesos-invitado (correo, itinerario)
+    GW->>AI: reenvía
+    AI->>VC: generarCodigo(correo, itinerario)
+    VC->>VC: ¿el correo está invitado? Si no, se registra en auditoría
+    VC->>CO: enviar código de un solo uso al correo invitado
+    AI-->>IN: 202 (se envió un código a tu correo)
+    IN->>GW: POST /v1/accesos-invitado/verificacion (código)
+    GW->>AI: reenvía
+    AI->>VC: verificar(código)
+    VC-->>AI: válido
+    AI-->>IN: sesión de invitado (1 hora)
+    IN->>GW: GET /v1/itinerarios-compartidos/{id} (con la sesión)
+    GW->>AI: reenvía
+    AI->>AU: autorizar(correo verificado, itinerario)
+    AU->>AU: ¿la invitación sigue vigente? Si no, 403 y auditoría
+    AU-->>AI: autorizado
+    AI-->>IN: 200 itinerario
+```
+
+- **Pasos 1 a 6:** la respuesta es siempre la misma (`202`), esté o no invitado el correo. Así no se revela quién está invitado a un itinerario (táctica *limitar la exposición*). Si el correo no está invitado, no se envía ningún código y el intento queda en la auditoría.
+- **Pasos 7 a 11:** solo quien recibe el código en el correo invitado puede obtener la sesión. Un link reenviado no alcanza (táctica *autenticar actores*).
+- **Pasos 12 a 17:** cada consulta vuelve a verificar que la invitación siga vigente. Si el viajero la revocó (RF-17), el acceso se corta en la siguiente consulta (táctica *autorizar actores*).
