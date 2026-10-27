@@ -33,3 +33,6 @@ Trabajo Práctico Especial – Facultad de Ciencias Exactas (UNICEN)
 - [[ADR 008 Notificaciones push para detectar correos]]
 - [[ADR 009 Escalado automático con caché y degradación]]
 - [[ADR 010 Despliegue multirregión]]
+- [[ADR 011 Acceso de invitados con verificación del correo]]
+- [[ADR 012 Cifrado de tokens con gestor de claves]]
+- [[ADR 013 Cognito y Spring Cloud Gateway]]
