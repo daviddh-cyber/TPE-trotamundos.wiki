@@ -52,3 +52,4 @@ El prototipo acota el alcance para cumplir el plazo (R-4). Lo que no implementa 
 - Sin API Gateway ni proveedor de identidad: el usuario se identifica con el header `X-Usuario-Id`, que en producción agrega el gateway.
 - Solo los servicios Viajes y Proveedores, con proveedores simulados.
 - Una sola región, con un nodo de Kafka y una base por servicio (versión mínima de la vista de despliegue de la [[Iteración 3]]).
+- La spec del servicio Viajes incluye solo las operaciones que usa la demostración: no incluye la modificación de reservas (`PUT /v1/reservas/{id}`), definida en la [[Iteración 2]].
