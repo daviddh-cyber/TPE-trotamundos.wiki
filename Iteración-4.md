@@ -22,3 +22,14 @@
 |--------|-----------|
 | SE-3 | Al desvincular un correo, dejar de acceder al buzón en ≤ 1 minuto. |
 | RE-3 | Los controles de seguridad no deben superar el límite de 800 ms del panel. |
+
+
+## Paso 3: Elegir los elementos a refinar
+
+| Elemento | Tipo de refinamiento | Justificación |
+|----------|----------------------|---------------|
+| **API Gateway** y **proveedor de identidad** | Mejora | Se eligen sus tecnologías (IA-9) y se completa el flujo de autenticación (RF-01). |
+| Servicio **Compartir** | Descomposición | Concentra el control de acceso a los itinerarios compartidos (SE-1). No se refinó en la [[Iteración 2]] porque no tenía requerimientos Must. |
+| Servicio **Correo** | Mejora | Guarda los tokens de acceso a los buzones, el dato más sensible del sistema (SE-2, SE-3). |
+| **Bases de datos** de todos los servicios | Mejora | Deben resultar ilegibles para quien obtenga una copia (SE-2). |
+| Servicio **Proveedores** (webhooks) | Mejora | La autenticación con una clave fija por proveedor es vulnerable si la clave se filtra (RI-6). |
