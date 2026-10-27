@@ -306,3 +306,44 @@ flowchart LR
 | [[ADR 008 Notificaciones push para detectar correos]] | Detección de correos nuevos (RE-2) |
 | [[ADR 009 Escalado automático con caché y degradación]] | Escalabilidad y rendimiento del panel (ES-1, RE-3) |
 | [[ADR 010 Despliegue multirregión]] | Funcionamiento en varias regiones (DI-2, US-3) |
+
+
+
+## Paso 7: Analizar el diseño y revisar el objetivo
+
+### 7.1 ¿Se cumplió el objetivo?
+**Sí.** Cada driver principal de calidad tiene tácticas concretas asignadas, y se resolvieron los riesgos RI-1 y RI-2 y las inquietudes IA-2, IA-3 e IA-10.
+
+### 7.2 Análisis de los drivers
+| Driver | Cómo se resuelve | Evidencia | Estado |
+|--------|------------------|-----------|--------|
+| RE-1 | Webhooks + eventos en Kafka ([[Iteración 2]], diagrama 6.3). | **Prototipo:** el cambio llega al panel en menos de 3 segundos (límite: 5 minutos). | Completely |
+| RE-2 | Push + revisión de respaldo ([[ADR 008 Notificaciones push para detectar correos]]). | Cálculo: evita ~25.000 consultas/s. | Partially: falta prueba de carga |
+| ES-1 | Escalado automático, caché y degradación ([[ADR 009 Escalado automático con caché y degradación]]). | — | Partially: falta prueba de carga |
+| RE-3 | Caché del panel + réplicas de lectura. | — | Partially: falta prueba de carga |
+| DI-1 | Ping/echo, redundancia activa, reinicio y reconfiguración (decisión 4.3). | El prototipo ya expone el chequeo de salud (`/actuator/health`). | Partially: falta prueba de fallas |
+| DI-2, US-3 | Activo-activo en 3 regiones ([[ADR 010 Despliegue multirregión]]). | — | Partially: falta validar en la nube |
+
+### 7.3 Riesgos
+| ID | Riesgo | Estado |
+|----|--------|--------|
+| RI-1 | Límites de los proveedores de correo. | **Resuelto** con notificaciones push (ADR 008). |
+| RI-2 | API Gateway como punto único de falla. | **Resuelto**: varias instancias por región y conmutación entre regiones (ADR 010). |
+| RI-7 | Mantener 3 regiones completas tiene un costo alto; para una startup, **podría** superar el presupuesto inicial. | **Aceptado**, con una mitigación posible: arrancar con 2 regiones y sumar la tercera al crecer. El diseño no cambia. |
+
+### 7.4 Design Kanban al final de la Iteración 3
+| Not yet addressed | Partially addressed | Completely addressed |
+|-------------------|---------------------|----------------------|
+| IA-9 | RF-01<br>RE-2, RE-3, ES-1, DI-1, DI-2, US-3, SE-1, SE-2<br>IA-6, IA-7 | IA-1, IA-2, IA-3, IA-4, IA-5, IA-8, IA-10<br>RF-02, RF-03, RF-04, RF-08, RF-09, RF-12, RF-13<br>RE-1, IN-1, EV-1<br>R-1, R-2, R-3, R-4 |
+
+**Movimientos principales:**
+- **RE-1 → Completely:** diseñado y verificado con el prototipo.
+- **RF-03 → Completely:** la estrategia de escaneo quedó definida (ADR 008).
+- **RE-3, DI-2, US-3 → Partially:** tienen diseño completo; falta validarlos.
+- **IA-2, IA-3, IA-10 → Completely:** observabilidad, reintentos con circuit breaker y proveedor de nube definidos.
+- **R-3 → Completely:** las specs OpenAPI y AsyncAPI están publicadas en el repositorio, y los controladores implementan las interfaces generadas desde ellas.
+- **R-4 → Completely:** el prototipo está terminado y funcionando.
+- **IA-4 → Completely:** el README del repositorio vincula cada parte del código con su ADR o requerimiento.
+
+### 7.5 Próxima iteración
+La **Iteración 4** se enfoca en la seguridad: SE-1 (control de acceso a itinerarios compartidos), SE-2 (protección de los tokens de correo y datos personales), RF-01 (autenticación), IA-9 (tecnología del gateway y del proveedor de identidad) y el riesgo RI-6 (autenticidad de los webhooks).
