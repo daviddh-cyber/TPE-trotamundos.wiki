@@ -298,3 +298,11 @@ flowchart LR
 **Leyenda:** ×N indica cuántas instancias de cada servicio corren (mínimo y máximo del escalado automático). Línea punteada doble = publicación y consumo de eventos.
 
 **Correspondencia con el prototipo:** el prototipo levanta una versión mínima de esta vista en una sola máquina, con Docker Compose: una instancia de Viajes y de Proveedores, una base PostgreSQL por servicio y un nodo de Kafka.
+
+
+### 6.3 Decisiones registradas
+| ADR | Decisión |
+|-----|----------|
+| [[ADR 008 Notificaciones push para detectar correos]] | Detección de correos nuevos (RE-2) |
+| [[ADR 009 Escalado automático con caché y degradación]] | Escalabilidad y rendimiento del panel (ES-1, RE-3) |
+| [[ADR 010 Activo-activo multirregión]] | Funcionamiento en varias regiones (DI-2, US-3) |
