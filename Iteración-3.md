@@ -22,3 +22,16 @@
 |--------|-------------|
 | RI-1 | Revisar los buzones consultándolos periódicamente podría superar los límites de Gmail y Outlook. |
 | RI-2 | El API Gateway es un punto único de entrada. |
+
+
+## Paso 3: Elegir los elementos a refinar
+
+| Elemento | Tipo de refinamiento | Justificación |
+|----------|----------------------|---------------|
+| **Infraestructura de despliegue** | Descomposición | Hasta ahora solo se definió que cada servicio corre en un contenedor. Hay que definir dónde corren, cuántas copias hay, cómo escalan y cómo se reparten entre regiones (ES-1, DI-1, DI-2, US-3, IA-10). |
+| **Servicio Correo** (`EscaneoService`) | Descomposición | La forma de detectar los correos nuevos de ~7,5 M de buzones determina si se cumple RE-2 (riesgo RI-1). |
+| **Servicio Viajes** (consultas del panel) | Mejora | Es el servicio más consultado: debe responder rápido en los picos (RE-3, ES-1). |
+| **API Gateway** | Mejora | Es el único punto de entrada: no puede ser un punto único de falla (RI-2). |
+| **Todos los servicios** | Mejora | Deben poder medirse en producción (IA-2). |
+
+En términos de Bass et al., esta iteración trabaja sobre todo la **estructura de asignación** (*allocation*): la relación entre los componentes de software y la infraestructura donde se ejecutan.
