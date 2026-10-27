@@ -86,3 +86,64 @@ Escala: **++** favorece mucho · **+** favorece · **0** neutro · **−** perju
 | **Priorizar eventos / degradación controlada** | Ante un pico, se pausan los consumidores no críticos (Analítica) y la publicación en redes sociales. Ver el panel y recibir actualizaciones siguen funcionando. | ES-1 |
 
 > **Por qué la caché no rompe RE-1:** se invalida apenas Viajes publica `ViajeActualizado`, y además expira sola a los 5 minutos. En el peor caso, el dato tarda lo mismo que permite RE-1.
+
+
+### Decisión 4.3: Fallas de una instancia (DI-1, DI-3)
+
+No hay alternativas reales que comparar: con microservicios en contenedores, estas tácticas son la práctica estándar y las provee la infraestructura. Se documenta cómo se aplica cada una:
+
+| Familia (Bass, cap. 4) | Táctica | Aplicación en Trotamundos |
+|------------------------|---------|---------------------------|
+| Detectar | **Ping/echo** | El orquestador consulta cada 10 s el endpoint de salud de cada instancia (`/actuator/health`, ya presente en el prototipo). Con 3 fallas seguidas, la instancia se considera caída: detección en ≤ 30 s (DI-1). |
+| Recuperarse | **Redundancia activa** | Al menos 2 instancias de cada servicio atienden tráfico a la vez. Si una cae, el balanceador deja de enviarle peticiones y las otras siguen respondiendo: el usuario no lo percibe. |
+| Recuperarse | **Reinicio escalonado** | El orquestador reemplaza automáticamente la instancia caída por una nueva. |
+| Recuperarse | **Reconfiguración** | Si cae un consumidor de Kafka, sus particiones pasan a otra instancia del mismo grupo, que retoma desde el último evento procesado. |
+| Recuperarse | **Reintento** + **circuit breaker** | Las llamadas a proveedores externos se reintentan con espera creciente. Si un proveedor falla repetidamente, se dejan de enviar llamadas por un tiempo para no saturarlo ni bloquear al servicio (DI-3, IA-3). |
+| Prevenir | **Sacar de servicio** | Al desplegar una versión nueva, las instancias se reemplazan de a una (despliegue progresivo), sin cortes. |
+
+### Decisión 4.4: Funcionamiento en varias regiones (DI-2, US-3, riesgo RI-2)
+
+| Driver | A. Una región + copias de seguridad | B. Activo-pasivo (región de repuesto) | C. Activo-activo con región principal por usuario |
+|--------|:---:|:---:|:---:|
+| DI-2 (servicio restablecido en ≤ 2 min) | −− | + | ++ |
+| US-3 (mismo tiempo de respuesta en cualquier región) | −− | − | ++ |
+| RI-2 (gateway como punto único) | − | + | ++ |
+| Costo y complejidad | ++ | − | −− |
+
+- **A. Una región + copias de seguridad** (*cold spare*): si la región cae, hay que restaurar todo en otra. Tarda horas: incumple DI-2.
+- **B. Activo-pasivo** (*warm spare*): una segunda región con los datos replicados, que se activa solo si cae la principal. Cumple DI-2, pero los usuarios lejanos a la región principal tienen más latencia (US-3).
+- **C. Activo-activo con región principal por usuario:** varias regiones atienden tráfico a la vez y cada usuario es dirigido a la más cercana. Los datos de cada usuario tienen una región principal y se replican en forma asíncrona a una segunda región, que toma el control si la principal cae.
+
+**Decisión: C. Activo-activo con región principal por usuario.**
+- **Ruteo global:** un DNS con ruteo por latencia dirige a cada usuario a la región más cercana (US-3). Chequea la salud de cada región y, si una cae, redirige su tráfico a otra. Con un TTL de DNS de 60 s, la conmutación ocurre en ≤ 2 minutos (DI-2).
+- **Datos:** cada usuario escribe solo en su región principal, lo que evita conflictos entre regiones. La réplica asíncrona hacia la segunda región tiene un retraso de segundos: se pierde como máximo 1 minuto de datos (medida de DI-2).
+- **Eventos:** los tópicos de Kafka se replican entre regiones.
+- **API Gateway (RI-2):** hay varias instancias del gateway en cada región, detrás de un balanceador, y además una región completa puede reemplazar a otra. Deja de ser un punto único de falla.
+
+> Esta infraestructura no se levanta en el prototipo, que corre en una sola máquina (R-4). Se documenta como parte del diseño de producción.
+
+### Decisión 4.5: Observabilidad (IA-2)
+
+| Opción | Evaluación |
+|--------|------------|
+| A. Logs de cada servicio por separado | − Con 7 servicios y varias regiones, seguir un problema obliga a revisar decenas de logs a mano. |
+| **B. Logs centralizados + métricas + trazas distribuidas** | ++ Permite medir los escenarios de calidad en producción y seguir un evento de punta a punta. |
+
+**Decisión: B.** Aplica la táctica **monitorear** (Bass, cap. 4):
+- **Logs centralizados:** todos los servicios envían sus logs a un mismo lugar, donde se pueden buscar.
+- **Métricas:** latencia p95 de cada endpoint (RE-3), eventos pendientes en Kafka (ES-1), disponibilidad mensual (DI-1, DI-2).
+- **Trazas distribuidas:** cada petición y cada evento llevan un identificador de correlación (en los eventos, el `eventoId`), que permite seguir el recorrido entre servicios y medir RE-1 y RE-2 en producción.
+- **Alertas:** si alguna métrica supera el límite de su escenario, se avisa al equipo de operaciones.
+
+### Decisión 4.6: Proveedor de nube (IA-10)
+
+| Necesidad | AWS | Google Cloud | Azure |
+|-----------|-----|--------------|-------|
+| Kubernetes gestionado (orquestador) | EKS | GKE | AKS |
+| PostgreSQL gestionado con réplicas entre regiones | RDS | Cloud SQL | Azure Database for PostgreSQL |
+| Kafka gestionado | MSK | Mediante un proveedor externo | Mediante un proveedor externo |
+| DNS con ruteo por latencia y chequeos de salud | Route 53 | Cloud DNS | Traffic Manager |
+
+**Decisión: AWS**, porque ofrece Kafka gestionado propio (MSK) y cubre todas las necesidades con servicios nativos. Los tres proveedores son equivalentes en lo demás. Como todo corre en contenedores con Kubernetes, migrar a otro proveedor no exige rediseñar los servicios.
+
+> Las notificaciones push de Gmail (decisión 4.1) usan un tópico de Google Cloud Pub/Sub, que reenvía los avisos al API Gateway de Trotamundos. Es un componente externo de uso mínimo, independiente de dónde corra el sistema.
