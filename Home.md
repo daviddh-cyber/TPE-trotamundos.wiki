@@ -29,3 +29,6 @@ Trabajo Práctico Especial – Facultad de Ciencias Exactas (UNICEN)
 - [[ADR 005 Java y Spring Boot]]
 - [[ADR 006 Modelo de reservas extensible]]
 - [[ADR 007 Capas y patrón Adaptador]]
+- [[ADR 008 Notificaciones push para detectar correos]]
+- [[ADR 009 Escalado automático con caché y degradación]]
+- [[ADR 010 Activo-activo multirregión]]
