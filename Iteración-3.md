@@ -197,3 +197,104 @@ Nuevo tópico: **`correo.buzones-con-novedades`**, con clave = identificador del
 | Consultar el panel (RE-3) | Consumidores de Analítica (los eventos quedan en Kafka y se procesan después) |
 | Recibir y aplicar actualizaciones de proveedores (RE-1) | Publicación de itinerarios en redes sociales |
 | Procesar correos nuevos (RE-2) | Revisión de respaldo de buzones |
+
+
+## Paso 6: Bosquejar vistas y registrar decisiones
+
+### 6.1 Vista de despliegue: nivel global
+```mermaid
+flowchart TB
+    usuarios["Viajeros<br/>(web y móvil)"]
+    dns["Route 53<br/>ruteo por latencia + chequeos de salud"]
+
+    subgraph sa["Región sa-east-1 (São Paulo)"]
+        sa_app["Gateway + servicios<br/>(EKS)"]
+        sa_db[("PostgreSQL<br/>principal")]
+        sa_k[["Kafka (MSK)"]]
+    end
+    subgraph us["Región us-east-1 (Virginia)"]
+        us_app["Gateway + servicios<br/>(EKS)"]
+        us_db[("PostgreSQL<br/>principal")]
+        us_k[["Kafka (MSK)"]]
+    end
+    subgraph eu["Región eu-west-1 (Irlanda)"]
+        eu_app["Gateway + servicios<br/>(EKS)"]
+        eu_db[("PostgreSQL<br/>principal")]
+        eu_k[["Kafka (MSK)"]]
+    end
+
+    usuarios --> dns
+    dns -->|"Sudamérica"| sa_app
+    dns -->|"Norteamérica"| us_app
+    dns -->|"Europa"| eu_app
+
+    sa_app --- sa_db
+    sa_app --- sa_k
+    us_app --- us_db
+    us_app --- us_k
+    eu_app --- eu_db
+    eu_app --- eu_k
+
+    sa_db -. "réplica asíncrona" .-> us_db
+    us_db -. "réplica asíncrona" .-> eu_db
+    eu_db -. "réplica asíncrona" .-> us_db
+    sa_k -. "MirrorMaker 2" .-> us_k
+
+    classDef region fill:#1f6feb,stroke:#0b3d91,color:#fff;
+    classDef dato fill:#8250df,stroke:#4c2889,color:#fff;
+    classDef externo fill:#eeeeee,stroke:#666,color:#000;
+    class sa_app,us_app,eu_app region;
+    class sa_db,us_db,eu_db,sa_k,us_k,eu_k dato;
+    class usuarios,dns externo;
+```
+
+**Leyenda:** azul = cómputo (gateway y servicios en Kubernetes); violeta = datos y eventos; gris = externos. Línea continua = tráfico de usuarios o acceso a datos; línea punteada = replicación entre regiones. Los tópicos de Kafka de cada región se replican con MirrorMaker 2 hacia la región que guarda la réplica de sus datos (se dibuja solo uno para simplificar).
+
+**Si cae una región:** Route 53 detecta que no responde y dirige su tráfico a la región que tiene la réplica de sus datos. Por ejemplo, si cae São Paulo, los usuarios de Sudamérica pasan a Virginia (DI-2).
+
+### 6.2 Vista de despliegue: interior de una región
+```mermaid
+flowchart LR
+    entrada["Tráfico de la región<br/>(desde Route 53)"]
+    lb["Balanceador de carga"]
+
+    subgraph eks["Clúster Kubernetes (EKS)"]
+        gw["API Gateway<br/>×2 o más"]
+        viajes["Viajes<br/>×2 a ×20"]
+        prov["Proveedores<br/>×2 a ×20"]
+        correo["Correo<br/>×2 a ×20"]
+        otros["Cuentas, Compartir,<br/>Comunicaciones, Analítica<br/>×2 o más"]
+    end
+
+    redis[("Redis<br/>(ElastiCache)<br/>caché del panel")]
+    rds[("PostgreSQL (RDS)<br/>principal + réplica de lectura<br/>una base por servicio")]
+    msk[["Kafka (MSK)<br/>12 particiones por tópico"]]
+    obs["Observabilidad<br/>logs, métricas, trazas"]
+
+    entrada --> lb --> gw
+    gw --> viajes
+    gw --> prov
+    gw --> correo
+    gw --> otros
+    viajes --> redis
+    viajes --> rds
+    prov --> rds
+    correo --> rds
+    otros --> rds
+    viajes <-.-> msk
+    prov <-.-> msk
+    correo <-.-> msk
+    otros <-.-> msk
+    eks -.-> obs
+
+    classDef servicio fill:#1f6feb,stroke:#0b3d91,color:#fff;
+    classDef dato fill:#8250df,stroke:#4c2889,color:#fff;
+    classDef externo fill:#eeeeee,stroke:#666,color:#000;
+    class gw,viajes,prov,correo,otros servicio;
+    class redis,rds,msk dato;
+    class entrada,lb,obs externo;
+```
+
+**Leyenda:** ×N indica cuántas instancias de cada servicio corren (mínimo y máximo del escalado automático). Línea punteada doble = publicación y consumo de eventos.
+
+**Correspondencia con el prototipo:** el prototipo levanta una versión mínima de esta vista en una sola máquina, con Docker Compose: una instancia de Viajes y de Proveedores, una base PostgreSQL por servicio y un nodo de Kafka.
