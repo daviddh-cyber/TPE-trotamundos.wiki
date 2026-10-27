@@ -227,3 +227,50 @@ sequenceDiagram
 | [[ADR 013 Cognito y Spring Cloud Gateway]] | Proveedor de identidad y API Gateway (RF-01, IA-9) |
 
 La firma HMAC de los webhooks (decisión 4.4) se registra en esta página, junto con la deuda técnica del prototipo.
+
+
+## Paso 7: Analizar el diseño y revisar el objetivo
+
+### 7.1 ¿Se cumplió el objetivo?
+**Sí.** El diseño cubre las cuatro categorías de tácticas de seguridad de Bass (resistir, detectar, reaccionar y recuperarse; tabla 4.5), quedaron elegidas las tecnologías del gateway y del proveedor de identidad (IA-9), y se resolvió el riesgo RI-6.
+
+### 7.2 Riesgos y deuda técnica
+| ID | Descripción | Estado |
+|----|-------------|--------|
+| RI-6 | Clave fija de los webhooks. | **Resuelto en el diseño** con firma HMAC (decisión 4.4). |
+| DT-1 | El prototipo autentica los webhooks con clave fija. | **Deuda técnica aceptada** (R-4). Afecta solo a `WebhookController` y `MonitoreoService`. |
+| DT-2 | El prototipo guarda las contraseñas y claves en `application.yml`. | **Deuda técnica aceptada** (R-4). En producción van en AWS Secrets Manager. |
+| DT-3 | El prototipo no incluye el gateway ni el proveedor de identidad; usa el header `X-Usuario-Id`. | **Deuda técnica aceptada** (R-4). Los servicios no cambian al incorporarlos ([[ADR 013 Cognito y Spring Cloud Gateway]]). |
+
+### 7.3 Design Kanban al final de la Iteración 4
+| Not yet addressed | Partially addressed | Completely addressed |
+|-------------------|---------------------|----------------------|
+| — | RE-2, RE-3, ES-1, DI-1, DI-2, US-3, SE-1, SE-2<br>IA-6, IA-7 | IA-1, IA-2, IA-3, IA-4, IA-5, IA-8, IA-9, IA-10<br>RF-01, RF-02, RF-03, RF-04, RF-08, RF-09, RF-12, RF-13<br>RE-1, IN-1, EV-1<br>R-1, R-2, R-3, R-4 |
+
+**Movimientos principales:**
+- **RF-01, IA-9 → Completely:** Cognito + Spring Cloud Gateway.
+- **SE-1, SE-2 → siguen en Partially:** el diseño está completo, pero sus medidas (100 % de accesos bloqueados, 0 tokens legibles) se verifican con pruebas de seguridad.
+- **Ya no quedan drivers en *Not yet addressed*.**
+
+### 7.4 ¿Se realiza otra iteración?
+**No en esta entrega.** Siguiendo el criterio de ADD de iterar mientras haya riesgo (*"let risk be your guide"*):
+- **Todos los drivers tienen diseño completo.** Los que siguen en *Partially* no necesitan más diseño: necesitan **validación** (pruebas de carga, de fallas y de seguridad), que no se resuelve con otra iteración de diseño.
+- **Los riesgos identificados** (RI-1 a RI-7) están resueltos o aceptados con justificación.
+- **IA-6** (deuda técnica) no se cierra nunca: cada decisión puede agregar deuda, por eso se registra y se gestiona (sección 7.2).
+- **IA-7** se resuelve en la 2da entrega, al diseñar el chatbot como una nueva iteración.
+
+| Pendiente | Cómo se valida |
+|-----------|----------------|
+| RE-2, RE-3, ES-1 | Pruebas de carga con el volumen de los supuestos S-7 a S-10. |
+| DI-1, DI-2, US-3 | Pruebas de fallas: apagar instancias y simular la caída de una región. |
+| SE-1, SE-2 | Pruebas de seguridad (intentos de acceso no autorizado, revisión del cifrado). |
+
+## Resumen del proceso ADD (primera entrega)
+| Iteración | Objetivo | Decisiones | Drivers resueltos al final |
+|-----------|----------|------------|----------------------------|
+| [[Iteración 1]] | Estructura general | ADR 001 a 004 | 1 |
+| [[Iteración 2]] | Funcionalidad primaria | ADR 005 a 007 | 15 |
+| [[Iteración 3]] | Rendimiento, escalabilidad y disponibilidad | ADR 008 a 010 | 24 |
+| [[Iteración 4]] | Seguridad y privacidad | ADR 011 a 013 | 26 |
+
+El diseño se acompaña de un **prototipo funcional** en el repositorio, que implementa el recorrido de actualización de reservas de la Iteración 2 y verifica RE-1.
