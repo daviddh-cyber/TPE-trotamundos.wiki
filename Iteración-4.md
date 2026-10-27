@@ -138,3 +138,43 @@ Bass recomienda cubrir las cuatro categorías: detectar sin poder reaccionar o r
 | | Informar a los actores | Aviso al usuario ante un inicio de sesión desde un dispositivo nuevo; alerta al equipo ante una intrusión. |
 | **Recuperarse** | Auditar | Registro de accesos denegados, vinculaciones y desvinculaciones de correo. |
 | | Restaurar el servicio | Copias de seguridad cifradas y réplica en otra región ([[ADR 010 Despliegue multirregión]]). |
+
+
+## Paso 5: Instanciar los elementos y asignar responsabilidades
+
+### 5.1 Servicio Compartir (decisión 4.1)
+| Capa | Elemento | Responsabilidad |
+|------|----------|-----------------|
+| API | `InvitacionesController` | El viajero invita a una persona por su correo y revoca invitaciones (RF-16, RF-17). |
+| API | `AccesoInvitadoController` | El invitado pide el código de un solo uso, lo verifica y consulta el itinerario. |
+| API | `EventosViajeConsumer` | Consume `ViajeActualizado` para mantener actualizada su copia del itinerario. |
+| Servicios | `VerificacionCorreoService` | Genera los códigos (6 dígitos, válidos 10 minutos) y los envía mediante Comunicaciones. |
+| Servicios | `AutorizacionService` | En cada consulta, verifica que el correo verificado siga invitado a ese itinerario (SE-1). |
+| Dominio | `Invitacion`, `ItinerarioCompartido` | Invitación (itinerario, correo, estado) y copia de solo lectura del itinerario. |
+| Datos | `RegistroAuditoria` | Registra los accesos denegados (medida de SE-1). |
+
+| Método y ruta | Descripción |
+|---------------|-------------|
+| `POST /v1/viajes/{id}/invitaciones` | Invita a una persona a ver el itinerario (requiere el token del viajero). |
+| `DELETE /v1/invitaciones/{id}` | Revoca una invitación (RF-17). |
+| `POST /v1/accesos-invitado` | El invitado pide un código de un solo uso para su correo. |
+| `POST /v1/accesos-invitado/verificacion` | El invitado envía el código y recibe una sesión de 1 hora. |
+| `GET /v1/itinerarios-compartidos/{id}` | Consulta del itinerario, con la sesión de invitado. |
+
+### 5.2 Cifrado de los tokens en el servicio Correo (decisión 4.2)
+Se usa **cifrado por sobres** (*envelope encryption*), el mecanismo estándar con un gestor de claves:
+1. Una **clave maestra** vive solo dentro de AWS KMS y nunca sale de él.
+2. El servicio Correo usa **claves de datos** para cifrar los tokens; esas claves se guardan cifradas con la clave maestra.
+3. Para leer un token, Correo le pide a KMS que descifre la clave de datos.
+
+**Revocación masiva (SE-2):** deshabilitar la clave maestra en KMS impide descifrar todas las claves de datos y, por lo tanto, todos los tokens.
+
+### 5.3 Tecnologías
+| Decisión | Descartado | Justificación |
+|----------|------------|---------------|
+| **Amazon Cognito** | Autenticación propia, Keycloak | Ver decisión 4.3. |
+| **Spring Cloud Gateway** | Amazon API Gateway | Ver decisión 4.3. |
+| **AWS KMS** | Claves en archivos de configuración | Las claves nunca quedan junto a los datos que protegen. |
+| **AWS Secrets Manager** | Contraseñas y secretos en `application.yml` | Guarda y rota las contraseñas de las bases y los secretos HMAC de los proveedores. En el prototipo están en el archivo de configuración (R-4). |
+
+> Con esta iteración, el inquietud **IA-9** queda resuelta: Spring Cloud Gateway como API Gateway y Amazon Cognito como proveedor de identidad.
