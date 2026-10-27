@@ -147,3 +147,53 @@ No hay alternativas reales que comparar: con microservicios en contenedores, est
 **Decisión: AWS**, porque ofrece Kafka gestionado propio (MSK) y cubre todas las necesidades con servicios nativos. Los tres proveedores son equivalentes en lo demás. Como todo corre en contenedores con Kubernetes, migrar a otro proveedor no exige rediseñar los servicios.
 
 > Las notificaciones push de Gmail (decisión 4.1) usan un tópico de Google Cloud Pub/Sub, que reenvía los avisos al API Gateway de Trotamundos. Es un componente externo de uso mínimo, independiente de dónde corra el sistema.
+
+
+## Paso 5: Instanciar los elementos y asignar responsabilidades
+
+### 5.1 Regiones
+| Región (AWS) | Atiende a | Réplica de sus datos en |
+|--------------|-----------|-------------------------|
+| `sa-east-1` (São Paulo) | Sudamérica | `us-east-1` |
+| `us-east-1` (Virginia) | Norteamérica | `eu-west-1` |
+| `eu-west-1` (Irlanda) | Europa | `us-east-1` |
+
+Cada región tiene la misma infraestructura completa (decisión 4.4). Se pueden sumar regiones (por ejemplo, Asia) sin cambiar el diseño.
+
+### 5.2 Configuración de los servicios en cada región
+| Elemento | Configuración | Drivers |
+|----------|---------------|---------|
+| Instancias por servicio | Mínimo 2, máximo 20. | DI-1, ES-1 |
+| Escalado de servicios con API (Viajes, Cuentas…) | Se agrega una instancia cuando la CPU promedio supera el 60 %. | ES-1, RE-3 |
+| Escalado de consumidores (Correo, Proveedores…) | Se agregan instancias según los eventos pendientes en Kafka (KEDA). | ES-1, RE-1, RE-2 |
+| Chequeo de salud | `/actuator/health` cada 10 s; 3 fallas seguidas = instancia caída. | DI-1 |
+| Particiones de Kafka por tópico | 12, para permitir hasta 12 consumidores en paralelo por grupo. | ES-1 |
+| Caché del panel | Redis, una entrada por usuario, expira a los 5 minutos o al recibir `ViajeActualizado`. | RE-3 |
+
+### 5.3 Tecnologías
+| Decisión | Descartado | Justificación |
+|----------|------------|---------------|
+| **Amazon EKS** (Kubernetes gestionado) | Kubernetes instalado a mano en máquinas virtuales | El proveedor gestiona el plano de control y su alta disponibilidad. |
+| **Amazon RDS for PostgreSQL** con réplica entre regiones | PostgreSQL instalado a mano | Réplicas de lectura y entre regiones ya resueltas por el servicio. |
+| **Amazon MSK** (Kafka gestionado) + **MirrorMaker 2** | Kafka instalado a mano | MSK gestiona los brokers; MirrorMaker 2 replica los tópicos entre regiones. |
+| **Amazon ElastiCache (Redis)** | Caché en la memoria de cada instancia | Una caché compartida sirve igual sin importar qué instancia atiende la petición. |
+| **Amazon Route 53** (ruteo por latencia + chequeos de salud) | Una sola dirección por región | Dirige a cada usuario a la región más cercana y conmuta si una cae. |
+| **Resilience4j** | Reintentos escritos a mano | Librería estándar en Spring para reintentos y circuit breaker. |
+| **OpenTelemetry** + **Prometheus/Grafana** + logs centralizados | Herramientas propias de cada servicio | Estándar abierto para trazas y métricas, independiente del proveedor de nube. |
+
+### 5.4 Cambios en el servicio Correo (decisión 4.1)
+| Capa | Elemento nuevo | Responsabilidad |
+|------|----------------|-----------------|
+| API | `NotificacionesCorreoController` | Recibe los avisos push de Gmail y Outlook (a través del API Gateway). |
+| API | `BuzonesConNovedadesConsumer` | Consume el tópico `correo.buzones-con-novedades` y revisa los buzones con correos nuevos. |
+| Servicios | `SuscripcionesService` | Crea las suscripciones de notificación al vincular una cuenta y las renueva antes de que venzan (S-15). |
+| Servicios | `EscaneoRespaldoJob` | Revisa cada buzón cada 6 horas para recuperar avisos perdidos. |
+
+Nuevo tópico: **`correo.buzones-con-novedades`**, con clave = identificador del buzón (así los avisos de un mismo buzón se procesan en orden).
+
+### 5.5 Funciones críticas y no críticas ante un pico (decisión 4.2)
+| Se mantienen siempre | Se pueden pausar en un pico |
+|----------------------|-----------------------------|
+| Consultar el panel (RE-3) | Consumidores de Analítica (los eventos quedan en Kafka y se procesan después) |
+| Recibir y aplicar actualizaciones de proveedores (RE-1) | Publicación de itinerarios en redes sociales |
+| Procesar correos nuevos (RE-2) | Revisión de respaldo de buzones |
