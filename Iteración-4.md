@@ -269,8 +269,8 @@ La firma HMAC de los webhooks (decisión 4.4) se registra en esta página, junto
 | Iteración | Objetivo | Decisiones | Drivers resueltos al final |
 |-----------|----------|------------|----------------------------|
 | [[Iteración 1]] | Estructura general | ADR 001 a 004 | 1 |
-| [[Iteración 2]] | Funcionalidad primaria | ADR 005 a 007 | 15 |
-| [[Iteración 3]] | Rendimiento, escalabilidad y disponibilidad | ADR 008 a 010 | 24 |
-| [[Iteración 4]] | Seguridad y privacidad | ADR 011 a 013 | 26 |
+| [[Iteración 2]] | Funcionalidad primaria | ADR 005 a 007 | 13 |
+| [[Iteración 3]] | Rendimiento, escalabilidad y disponibilidad | ADR 008 a 010 | 21 |
+| [[Iteración 4]] | Seguridad y privacidad | ADR 011 a 013 | 23 |
 
 El diseño se acompaña de un **prototipo funcional** en el repositorio, que implementa el recorrido de actualización de reservas de la Iteración 2 y verifica RE-1.
