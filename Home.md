@@ -36,7 +36,9 @@ Trabajo Práctico Especial – Facultad de Ciencias Exactas (UNICEN)
 - [[ADR 011 Acceso de invitados con verificación del correo]]
 - [[ADR 012 Cifrado de tokens con gestor de claves]]
 - [[ADR 013 Cognito y Spring Cloud Gateway]]
-
+- [[ADR 014 Servicio Asistente con herramientas]]
+- [[ADR 015 El modelo propone y el orquestador decide]]
+- [[ADR 016 Amazon Bedrock detrás de un adaptador]]
 
 ### Prototipo
 - [[Prototipo]]
