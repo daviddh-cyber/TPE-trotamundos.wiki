@@ -276,3 +276,13 @@ sequenceDiagram
 - **Pasos 4 y 12:** cada llamada usa el token del usuario: Proveedores solo responde sobre reservas de ese usuario (decisión 4.2, SE-4).
 - **Pasos 8 a 11:** la reprogramación modifica una reserva, así que espera la confirmación explícita del usuario (RF-28, SE-5).
 - **Nota final:** el cambio confirmado por el proveedor llega al panel por el mismo circuito de siempre (decisión 4.6).
+
+
+### 6.3 Decisiones registradas
+| ADR | Decisión |
+|-----|----------|
+| [[ADR 014 Servicio Asistente con herramientas]] | Ubicación del asistente y acceso a los datos (IA-7, SE-4) |
+| [[ADR 015 El modelo propone y el orquestador decide]] | Control de las acciones del asistente (SE-4, SE-5) |
+| [[ADR 016 Amazon Bedrock detrás de un adaptador]] | Proveedor del LLM e integración (R-5, EV-4, DI-4) |
+
+La derivación por evento (decisión 4.5) y la reprogramación (decisión 4.6) reutilizan mecanismos existentes y se registran en esta página.
