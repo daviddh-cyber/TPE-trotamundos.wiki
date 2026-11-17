@@ -117,7 +117,7 @@ Mismo formato de seis partes que [[Atributos de calidad]], continuando su numera
 | Respuesta | Trata el contenido de las reservas como datos, nunca como instrucciones; ninguna acción se ejecuta sin la confirmación explícita del usuario (RF-28) |
 | Medida | 0 acciones ejecutadas sin confirmación del usuario |
 
-**SE-6. Datos enviados al proveedor del LLM** (Origen: inferido; R-3 de privacidad, OB-5)
+**SE-6. Datos enviados al proveedor del LLM** (Origen: inferido; OB-5)
 | Parte | Valor |
 |-------|-------|
 | Fuente | Asistente |
@@ -170,3 +170,84 @@ Mismo formato de seis partes que [[Atributos de calidad]], continuando su numera
 | Artefacto | Asistente |
 | Respuesta | Responde con los datos actualizados de su viaje |
 | Medida | El 90 % de las consultas de estado se resuelve en ≤ 2 mensajes del usuario; al menos el 70 % de las conversaciones termina sin derivar |
+
+
+## 6. Árbol de utilidad del asistente
+Mismo criterio que en [[Drivers]]: **(Valor de negocio, Riesgo técnico)**, con Alta / Media / Baja.
+
+```mermaid
+flowchart LR
+    U((Utilidad<br/>del asistente))
+
+    U --> RE[Rendimiento]
+    U --> ES[Escalabilidad]
+    U --> DI[Disponibilidad]
+    U --> SE[Seguridad]
+    U --> EV[Evolucionabilidad]
+    U --> US[Usabilidad]
+
+    RE --> RE6["RE-6 Respuesta en ≤ 2 s / ≤ 6 s<br/>(A, M)"]
+    ES --> ES3["ES-3 Disrupción: 33 mensajes/s<br/>(A, A)"]
+    DI --> DI4["DI-4 Proveedor del LLM caído<br/>(A, M)"]
+    SE --> SEa[Manipulación del asistente]
+    SE --> SEb[Privacidad]
+    SEa --> SE4["SE-4 Prompt injection: datos ajenos<br/>(A, A)"]
+    SEa --> SE5["SE-5 Instrucciones ocultas en un correo<br/>(A, M)"]
+    SEb --> SE6["SE-6 Datos enviados al proveedor<br/>(A, M)"]
+    EV --> EV4["EV-4 Cambio de proveedor del LLM<br/>(M, M)"]
+    EV --> EV5["EV-5 Nueva capacidad<br/>(M, B)"]
+    US --> US4["US-4 Derivación a la agencia<br/>(A, B)"]
+    US --> US5["US-5 70 % resuelto sin derivar<br/>(A, M)"]
+
+    classDef aa fill:#cf222e,stroke:#82071e,color:#fff,font-weight:bold;
+    classDef am fill:#fff8c5,stroke:#9a6700,color:#000;
+    class ES3,SE4 aa;
+    class RE6,DI4,SE5,SE6,US5 am;
+```
+
+| ID | Valor | Riesgo | Justificación |
+|----|-------|--------|---------------|
+| RE-6 | A | M | Valor: una respuesta lenta arruina la experiencia de conversar. Riesgo: depende de la latencia del proveedor, que se mitiga mostrando la respuesta a medida que se genera. |
+| ES-3 | A | A | Valor: una disrupción es justo cuando más se usa el asistente. Riesgo: los proveedores de LLM limitan cuántas consultas aceptan por minuto, y el costo crece con cada mensaje. |
+| DI-4 | A | M | Valor: el asistente depende por completo de un tercero. Riesgo: existen tácticas conocidas (modo degradado, proveedor alternativo). |
+| SE-4 | A | A | Valor: exponer datos de otro usuario destruiría la confianza (OB-5). Riesgo: el *prompt injection* no tiene una solución definitiva a nivel del modelo; hay que contenerlo con la arquitectura. |
+| SE-5 | A | M | Valor: una acción no autorizada sobre una reserva es grave. Riesgo: se contiene exigiendo la confirmación del usuario (RF-28). |
+| SE-6 | A | M | Valor: los datos de viaje son personales. Riesgo: se resuelve filtrando lo que se envía y con condiciones contractuales. |
+| EV-4 | M | M | Valor: permite negociar precios o mejorar la calidad. Riesgo: cada modelo responde distinto, aunque el código cambie poco. |
+| EV-5 | M | B | Valor: hace crecer el asistente. Riesgo: bajo si las capacidades son "herramientas" independientes. |
+| US-4 | A | B | Valor: es lo que pide el enunciado. Riesgo: reutiliza la derivación a la agencia que ya existe (RF-20). |
+| US-5 | A | M | Valor: si el asistente deriva casi todo, no aporta (OB-6). Riesgo: depende de la calidad de las respuestas del modelo. |
+
+**Resultado:** 2 escenarios (A, A), 5 escenarios (A, M) y 3 de prioridad menor.
+
+## 7. Drivers de la segunda entrega
+
+### Funcionalidad primaria
+Los requerimientos **Must** del asistente: RF-23, RF-24, RF-25, RF-27 y RF-28.
+
+### Escenarios de calidad
+| Prioridad | Escenarios |
+|-----------|------------|
+| **Drivers principales (A, A)** | ES-3, SE-4 |
+| **Drivers secundarios (A, M)** | RE-6, DI-4, SE-5, SE-6, US-5 |
+
+### Restricciones
+Siguen vigentes R-1 a R-4 ([[Alcance]]). Se agrega:
+
+| ID | Restricción | Origen |
+|----|-------------|--------|
+| R-5 | El proveedor del LLM no puede guardar los datos enviados ni usarlos para entrenar modelos. | Privacidad (OB-5) y normativa de datos personales |
+
+### Inquietudes arquitectónicas
+Siguen vigentes las de la primera entrega; en particular **IA-7** (sumar el chatbot sin rediseñar), que se resuelve en esta entrega. Se agregan:
+
+| ID | Inquietud |
+|----|-----------|
+| IA-11 | Controlar el costo: el proveedor del LLM cobra por cada consulta, así que el costo crece con el uso. |
+| IA-12 | Poder evaluar la calidad de las respuestas del asistente y detectar si empeoran (por ejemplo, al cambiar de modelo). |
+
+### Plan tentativo de iteraciones
+| Iteración | Objetivo | Drivers principales |
+|-----------|----------|---------------------|
+| 5 | Estructura del asistente y funcionalidad primaria | IA-7, RF-23 a RF-28, EV-4, EV-5 (teniendo presente SE-4) |
+| 6 | Calidad del asistente | ES-3, SE-4, SE-5, SE-6, DI-4, RE-6, IA-11 |
