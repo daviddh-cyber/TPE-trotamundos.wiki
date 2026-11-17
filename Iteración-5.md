@@ -286,3 +286,39 @@ sequenceDiagram
 | [[ADR 016 Amazon Bedrock detrás de un adaptador]] | Proveedor del LLM e integración (R-5, EV-4, DI-4) |
 
 La derivación por evento (decisión 4.5) y la reprogramación (decisión 4.6) reutilizan mecanismos existentes y se registran en esta página.
+
+
+## Paso 7: Analizar el diseño y revisar el objetivo
+
+### 7.1 ¿Se cumplió el objetivo?
+**Sí.** El asistente quedó definido como un servicio nuevo que se integra mediante las APIs públicas existentes, un evento nuevo (`CasoDerivado`) y dos operaciones nuevas en Proveedores. No se modificó la estructura de la primera ronda: **IA-7 queda resuelta**.
+
+### 7.2 Cobertura de la funcionalidad primaria
+| Requerimiento | Cómo se resuelve | Estado |
+|---------------|------------------|--------|
+| RF-23 | `ConversacionesController` con respuesta por partes (SSE). | Completely |
+| RF-24 | Herramienta `consultarViajes` → Viajes. | Completely |
+| RF-25 | Herramientas de reprogramación → Proveedores (decisión 4.6); diagrama 6.2. | Completely |
+| RF-27 | Herramienta `derivarCaso` → evento `CasoDerivado` → Comunicaciones (decisión 4.5). | Completely |
+| RF-28 | `PoliticaConfirmacion` en el orquestador ([[ADR 015 El modelo propone y el orquestador decide]]). | Completely |
+
+### 7.3 Riesgos identificados
+| ID | Riesgo | Se trata en |
+|----|--------|-------------|
+| RI-8 | El modelo **podría** afirmar datos incorrectos (por ejemplo, que un vuelo sale a horario cuando está demorado), lo que se conoce como *alucinación*. | Iteración 6 |
+| RI-9 | En una disrupción masiva, la cantidad de consultas al LLM **podría** superar los límites del proveedor y disparar el costo (ES-3, IA-11). | Iteración 6 |
+
+### 7.4 Design Kanban al final de la Iteración 5 (segunda ronda)
+| Not yet addressed | Partially addressed | Completely addressed |
+|-------------------|---------------------|----------------------|
+| IA-12 | ES-3, SE-4, SE-5, SE-6, DI-4, RE-6, US-5<br>IA-11 | RF-23, RF-24, RF-25, RF-27, RF-28<br>R-5<br>IA-7 |
+
+**Movimientos principales:**
+- **IA-7 → Completely:** el asistente se sumó sin rediseñar la primera ronda.
+- **RF-23 a RF-28 (Must) → Completely:** cada uno tiene componentes, herramientas e interfaces.
+- **R-5 → Completely:** Amazon Bedrock no guarda las consultas ni las usa para entrenar ([[ADR 016 Amazon Bedrock detrás de un adaptador]]).
+- **SE-4, SE-5 → Partially:** la estructura ya contiene la manipulación (token del usuario y confirmaciones); falta detectar y auditar los intentos, y validarlo con pruebas.
+- **DI-4, SE-6, IA-11 → Partially:** existe el punto único de integración con el LLM (modo degradado, filtro y medición); faltan sus tácticas concretas.
+
+### 7.5 Próxima iteración
+La **Iteración 6** se enfoca en la calidad del asistente: ES-3 y RI-9 (picos y costo), SE-4 a SE-6 (seguridad y privacidad), DI-4 (falla del proveedor), RE-6 (tiempo de respuesta), US-5 e IA-12 (calidad de las respuestas) y RI-8 (alucinaciones).
