@@ -191,3 +191,88 @@ Tópico: `asistente.casos-derivados`.
 | **Amazon Bedrock** como proveedor del LLM | API directa de un proveedor de modelos | Bedrock no guarda las consultas ni las usa para entrenar modelos (R-5), corre en la misma nube ([[ADR 010 Despliegue multirregión]]) y ofrece varios modelos de distintos fabricantes: cambiar de modelo no requiere cambiar de proveedor (EV-4). |
 | **Server-Sent Events** para enviar la respuesta por partes | WebSocket | La respuesta va en un solo sentido, del servidor al cliente; SSE es más simple y funciona sobre HTTP común (RE-6). |
 | **PostgreSQL** propio para las conversaciones | Guardarlas en Redis | Las conversaciones se consultan en el historial (RF-31). Se eliminan a los 90 días para no acumular datos personales (SE-6). |
+
+
+## Paso 6: Bosquejar vistas y registrar decisiones
+
+### 6.1 Vista de componentes y conectores del asistente
+```mermaid
+flowchart LR
+    cliente["App web / móvil"]
+    gw["API Gateway"]
+
+    subgraph asis["Servicio Asistente"]
+        direction TB
+        orq["Orquestador"]
+        pol["PoliticaConfirmacion"]
+        ml["ModeloLenguaje (interfaz)"]
+        filtro["FiltroDatosSensibles"]
+        reglas["MotorReglas<br/>(modo degradado)"]
+        herr["Herramientas"]
+        orq --> pol
+        orq --> ml
+        orq --> herr
+        ml --> filtro
+        ml -.->|"si Bedrock falla"| reglas
+    end
+
+    bedrock["Amazon Bedrock<br/>«sistema externo»"]
+    viajes["Viajes"]
+    prov["Proveedores"]
+    kafka[["Kafka"]]
+    comu["Comunicaciones"]
+
+    cliente -->|"mensajes (SSE)"| gw --> orq
+    filtro --> bedrock
+    herr -->|"token del usuario"| viajes
+    herr -->|"token del usuario"| prov
+    herr -.->|"CasoDerivado"| kafka
+    kafka -.-> comu
+
+    classDef servicio fill:#1f6feb,stroke:#0b3d91,color:#fff;
+    classDef interno fill:#ddf4ff,stroke:#0969da,color:#000;
+    classDef infra fill:#8250df,stroke:#4c2889,color:#fff;
+    classDef externo fill:#eeeeee,stroke:#666,color:#000;
+    class viajes,prov,comu servicio;
+    class orq,pol,herr,ml,filtro,reglas interno;
+    class gw,kafka infra;
+    class cliente,bedrock externo;
+```
+
+**Leyenda:** celeste = componentes internos del Asistente; azul = servicios existentes de Trotamundos; violeta = infraestructura; gris = externos. Línea continua = llamada síncrona; línea punteada = evento o camino alternativo.
+
+**Lo único que el asistente conoce de los demás servicios son sus APIs públicas y un evento nuevo.** No accede a ninguna base ajena y no modifica ningún servicio existente, salvo las dos operaciones nuevas de Proveedores (decisión 4.6). Así se cumple IA-7.
+
+### 6.2 Diagrama de secuencia: reprogramación de una reserva (RF-25, RF-28)
+```mermaid
+sequenceDiagram
+    autonumber
+    actor US as Viajero
+    box Servicio Asistente
+        participant OR as Orquestador
+        participant PC as PoliticaConfirmacion
+    end
+    participant LLM as Amazon Bedrock
+    participant PR as Proveedores
+
+    US->>OR: "Pasá mi auto de alquiler al día siguiente"
+    OR->>LLM: mensaje + lista de herramientas (sin datos sensibles)
+    LLM-->>OR: propone consultarOpcionesReprogramacion(reserva)
+    OR->>PR: GET opciones-reprogramacion (token del usuario)
+    PR-->>OR: opción sin costo: retiro el 11/11 a las 10:00
+    OR->>LLM: resultado de la herramienta
+    LLM-->>OR: propone solicitarReprogramacion(reserva, opción)
+    OR->>PC: ¿requiere confirmación?
+    PC-->>OR: sí: queda como acción pendiente
+    OR-->>US: "¿Confirmás pasar el retiro al 11/11 a las 10:00?"
+    US->>OR: Confirmar
+    OR->>PR: POST reprogramaciones (token del usuario)
+    PR-->>OR: 202 solicitud enviada al proveedor
+    OR-->>US: "Listo, pedí el cambio. Lo vas a ver en tu panel en unos minutos."
+    Note over PR: El proveedor confirma por webhook y la reserva<br/>se actualiza por el circuito de la Iteración 2
+```
+
+- **Pasos 3 y 7:** el modelo solo **propone** herramientas; el orquestador decide si las ejecuta (decisión 4.3).
+- **Pasos 4 y 12:** cada llamada usa el token del usuario: Proveedores solo responde sobre reservas de ese usuario (decisión 4.2, SE-4).
+- **Pasos 8 a 11:** la reprogramación modifica una reserva, así que espera la confirmación explícita del usuario (RF-28, SE-5).
+- **Nota final:** el cambio confirmado por el proveedor llega al panel por el mismo circuito de siempre (decisión 4.6).
