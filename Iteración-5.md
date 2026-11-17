@@ -136,3 +136,58 @@ Escala: **++** favorece mucho · **+** favorece · **0** neutro · **−** perju
 - **Si no lo permite, o hay costo:** la herramienta responde que no es posible, y el orquestador deriva el caso a la agencia (S-18).
 
 Cuando el proveedor confirma el cambio, lo informa por el **mismo webhook de siempre**, y la reserva se actualiza por el circuito de la [[Iteración 2]] (diagrama de secuencia 6.3). **No hace falta ningún camino nuevo** para que el cambio llegue al panel.
+
+
+## Paso 5: Instanciar los elementos y asignar responsabilidades
+
+### 5.1 Servicio Asistente
+| Capa | Elemento | Responsabilidad |
+|------|----------|-----------------|
+| API | `ConversacionesController` | Recibe los mensajes del usuario y envía la respuesta a medida que se genera (RF-23, RE-6). |
+| Servicios | `Orquestador` | Envía el mensaje al modelo, valida las herramientas que propone, las ejecuta y arma la respuesta (decisión 4.3). |
+| Servicios | `PoliticaConfirmacion` | Retiene las acciones que modifican algo hasta que el usuario las confirma (RF-28, SE-5). |
+| Servicios | `RegistroHerramientas` | Lista cerrada de herramientas disponibles; sumar una capacidad es registrar una herramienta nueva (EV-5). |
+| Integración | `ModeloLenguaje` (interfaz) + `AdaptadorBedrock` y `MotorReglas` | Comunicación con el LLM (decisión 4.4). |
+| Integración | `FiltroDatosSensibles` | Revisa cada consulta antes de enviarla al LLM (SE-6). |
+| Dominio | `Conversacion`, `Mensaje`, `AccionPendiente` | Una conversación, sus mensajes y las acciones que esperan confirmación. |
+| Datos | `ConversacionRepository`, `EventoPublisher` | PostgreSQL propio y publicación de `CasoDerivado`. |
+
+### 5.2 Herramientas del asistente
+Cada herramienta llama a un servicio existente con el token del usuario (decisión 4.2).
+
+| Herramienta | Llama a | ¿Requiere confirmación? | Requerimiento |
+|-------------|---------|:-----------------------:|---------------|
+| `consultarViajes` | Viajes: `GET /v1/viajes` | No | RF-24 |
+| `consultarOpcionesReprogramacion` | Proveedores: `GET /v1/reservas-monitoreadas/{id}/opciones-reprogramacion` | No | RF-25 |
+| `solicitarReprogramacion` | Proveedores: `POST /v1/reservas-monitoreadas/{id}/reprogramaciones` | **Sí** | RF-25 |
+| `eliminarReserva` (duplicados) | Viajes: `DELETE /v1/reservas/{id}` | **Sí** | RF-26 |
+| `derivarCaso` | Publica el evento `CasoDerivado` | **Sí** (los datos se comparten con la agencia) | RF-27, RF-29 |
+
+### 5.3 Interfaces nuevas
+**Servicio Asistente (a través del API Gateway):**
+| Método y ruta | Descripción |
+|---------------|-------------|
+| `POST /v1/conversaciones` | Inicia una conversación. |
+| `POST /v1/conversaciones/{id}/mensajes` | Envía un mensaje; la respuesta llega a medida que se genera (Server-Sent Events). |
+| `POST /v1/conversaciones/{id}/acciones/{accionId}/confirmacion` | El usuario confirma o rechaza una acción pendiente (RF-28). |
+| `GET /v1/conversaciones` | Historial de conversaciones del usuario (RF-31). |
+
+**Servicio Proveedores (nuevas, decisión 4.6):**
+| Método y ruta | Descripción |
+|---------------|-------------|
+| `GET /v1/reservas-monitoreadas/{id}/opciones-reprogramacion` | Opciones sin costo que ofrece el proveedor. Responde `409` si el proveedor no permite reprogramar por API. |
+| `POST /v1/reservas-monitoreadas/{id}/reprogramaciones` | Solicita el cambio al proveedor. |
+
+**Evento nuevo:**
+| Evento | Publica | Consumen | Contenido de `datos` | Clave |
+|--------|---------|----------|----------------------|-------|
+| `CasoDerivado` | Asistente | Comunicaciones, Analítica | `conversacionId`, `reservaId` (si hay), motivo y resumen de la conversación | `usuarioId` |
+
+Tópico: `asistente.casos-derivados`.
+
+### 5.4 Tecnologías
+| Decisión | Descartado | Justificación |
+|----------|------------|---------------|
+| **Amazon Bedrock** como proveedor del LLM | API directa de un proveedor de modelos | Bedrock no guarda las consultas ni las usa para entrenar modelos (R-5), corre en la misma nube ([[ADR 010 Despliegue multirregión]]) y ofrece varios modelos de distintos fabricantes: cambiar de modelo no requiere cambiar de proveedor (EV-4). |
+| **Server-Sent Events** para enviar la respuesta por partes | WebSocket | La respuesta va en un solo sentido, del servidor al cliente; SSE es más simple y funciona sobre HTTP común (RE-6). |
+| **PostgreSQL** propio para las conversaciones | Guardarlas en Redis | Las conversaciones se consultan en el historial (RF-31). Se eliminan a los 90 días para no acumular datos personales (SE-6). |
