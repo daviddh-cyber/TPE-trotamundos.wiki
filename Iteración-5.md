@@ -96,3 +96,43 @@ Escala: **++** favorece mucho · **+** favorece · **0** neutro · **−** perju
 3. **Al modelo solo se le envían los datos que devuelve la herramienta usada**, no todo el perfil del usuario (SE-6).
 
 > **Idea central del diseño:** el modelo de lenguaje se trata como un componente **no confiable**, igual que la entrada de un usuario. Las reglas de seguridad viven en el código y en los servicios, nunca en las instrucciones al modelo.
+
+
+### Decisión 4.4: Comunicación con el proveedor del LLM (EV-4, R-5, SE-6, IA-11)
+
+| Driver | A. Llamar directamente a la librería del proveedor desde el orquestador | B. Interfaz propia + un adaptador por proveedor |
+|--------|:---:|:---:|
+| EV-4 (cambiar de proveedor en ≤ 3 días-persona) | −− | ++ |
+| SE-6, R-5 (controlar qué datos salen) | − | ++ |
+| IA-11 (medir el costo) | − | ++ |
+| DI-4 (alternativa si el proveedor falla) | − | ++ |
+
+**Decisión: B. Interfaz `ModeloLenguaje` + adaptadores**, aplicando el mismo patrón de [[ADR 007 Capas y patrón Adaptador]]. Como toda comunicación con el LLM pasa por este único punto:
+- **Cambiar de proveedor** es agregar un adaptador (EV-4).
+- **Un filtro de datos sensibles** revisa cada consulta antes de enviarla, y bloquea correos electrónicos, tokens y credenciales (SE-6).
+- **Se mide el uso y el costo** de cada consulta (IA-11).
+- **Existe una implementación por reglas** (`MotorReglas`), que no usa ningún LLM: reconoce las consultas más comunes ("estado de mi viaje", "quiero hablar con la agencia") con palabras clave. Sirve como modo degradado si el proveedor falla (DI-4) y es la que usa el prototipo (R-4).
+
+### Decisión 4.5: Derivación a la agencia (RF-27, US-4)
+
+| Driver | A. El asistente se comunica directamente con la agencia | B. El asistente publica un evento que procesa Comunicaciones |
+|--------|:---:|:---:|
+| IA-7 (reutilizar lo existente) | − | ++ |
+| US-4 (confirmación al usuario en ≤ 1 minuto) | + | + |
+| Disponibilidad (agencia sin respuesta) | − | ++ |
+
+**Decisión: B. Evento `CasoDerivado`.** El asistente publica el evento con el resumen de la conversación y los datos de la reserva, y **Comunicaciones**, que ya deriva casos a la agencia (RF-20), lo envía por el canal de la agencia (S-5). Si la agencia no responde, el evento espera en Kafka y se reintenta, sin perder el caso. Es coherente con [[ADR 002 Comunicación híbrida]].
+
+### Decisión 4.6: Reprogramación de reservas (RF-25)
+
+| Driver | A. El asistente llama directamente a las APIs de los proveedores | B. Nueva capacidad opcional de los adaptadores de Proveedores |
+|--------|:---:|:---:|
+| IA-7, IN-1 (reutilizar los adaptadores) | −− | ++ |
+| S-18 (solo proveedores que lo permiten sin costo) | − | ++ |
+| RE-1 (la reserva actualizada llega al panel) | − | ++ |
+
+**Decisión: B. Capacidad opcional `ReprogramacionSoportada`** en los adaptadores de Proveedores. Cada adaptador indica si su proveedor permite reprogramar por API:
+- **Si lo permite:** Proveedores expone las opciones (por ejemplo, otros horarios sin costo) y, con la confirmación del usuario, solicita el cambio.
+- **Si no lo permite, o hay costo:** la herramienta responde que no es posible, y el orquestador deriva el caso a la agencia (S-18).
+
+Cuando el proveedor confirma el cambio, lo informa por el **mismo webhook de siempre**, y la reserva se actualiza por el circuito de la [[Iteración 2]] (diagrama de secuencia 6.3). **No hace falta ningún camino nuevo** para que el cambio llegue al panel.
