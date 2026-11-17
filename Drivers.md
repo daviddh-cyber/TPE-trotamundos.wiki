@@ -130,3 +130,6 @@ R-1 (APIs estándar), R-2 (acceso al correo solo con OAuth), R-3 (contratos defi
 | IA-5 | Aprovechar los conocimientos del equipo (Java, Go, JavaScript) para reducir el riesgo de construir el prototipo. |
 | IA-6 | Evitar acumular deuda técnica no planificada: cada decisión se registra en un ADR con sus consecuencias. |
 | IA-7 | Facilitar la incorporación del módulo avanzado (chatbot) en la 2da entrega, sin rediseñar lo existente. |
+
+
+> **2da entrega:** se agregan la restricción R-5, las inquietudes IA-11 e IA-12 y los drivers del asistente virtual. Ver [[Análisis del chatbot]], secciones 6 y 7.
