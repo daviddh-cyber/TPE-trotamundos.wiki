@@ -390,3 +390,65 @@ stateDiagram-v2
 | [[ADR 018 Circuit breaker y región alternativa del LLM]] | Falla del proveedor del LLM (DI-4) |
 | [[ADR 019 Defensa en profundidad del asistente]] | Manipulación del asistente y datos enviados al LLM (SE-4, SE-5, SE-6) |
 | [[ADR 020 Verificación de respuestas y pruebas de referencia]] | Calidad de las respuestas (RI-8, US-5, IA-12) |
+
+
+
+## Paso 7: Analizar el diseño y revisar el objetivo
+
+### 7.1 ¿Se cumplió el objetivo?
+**Sí.** El asistente tiene tácticas concretas para todos sus escenarios de calidad:
+- **Escalabilidad y costo:** el camino rápido reduce un 60 % las consultas al LLM en una disrupción.
+- **Disponibilidad:** el asistente se recupera en dos niveles (región alternativa y modo degradado).
+- **Seguridad:** 10 barreras independientes contra la manipulación y la fuga de datos.
+- **Calidad de las respuestas:** se verifica en cada respuesta, antes de cada despliegue y en producción.
+
+### 7.2 Riesgos y deuda técnica
+| ID | Descripción | Estado |
+|----|-------------|--------|
+| RI-8 | Alucinaciones del modelo. | **Resuelto en el diseño:** las consultas de estado no usan el LLM y el resto de las respuestas se verifica contra los datos ([[ADR 020 Verificación de respuestas y pruebas de referencia]]). Queda un riesgo residual: el verificador controla datos concretos, no la claridad de la respuesta. |
+| RI-9 | Límites y costo del LLM en una disrupción. | **Resuelto en el diseño:** un 60 % menos de consultas, cola acotada y límite por usuario ([[ADR 017 Camino rápido sin LLM]]). Depende de S-21, que se verifica con las métricas de producción. |
+| DT-4 | El prototipo del asistente usa solo el `MotorReglas`, sin un LLM real. | **Deuda técnica aceptada** (R-4). Por la interfaz `ModeloLenguaje`, agregar el `AdaptadorBedrock` no cambia el resto del Asistente. |
+
+### 7.3 Design Kanban al final de la Iteración 6 (segunda ronda)
+| Not yet addressed | Partially addressed | Completely addressed |
+|-------------------|---------------------|----------------------|
+| — | ES-3, RE-6, DI-4, SE-4, SE-5, SE-6, US-5 | RF-23, RF-24, RF-25, RF-27, RF-28<br>R-5<br>IA-7, IA-11, IA-12 |
+
+**Movimientos principales:**
+- **IA-12 → Completely:** pasó de *Not yet* a tener verificación, pruebas de referencia y monitoreo.
+- **IA-11 → Completely:** el costo se reduce (camino rápido, dos modelos), se mide y tiene una alarma.
+- **ES-3, RE-6, DI-4, SE-4, SE-5, SE-6, US-5 → siguen en Partially:** su diseño está completo, pero sus medidas se confirman con validación (sección 7.4), igual que los escenarios de calidad de la primera ronda ([[Iteración 4]], sección 7.3).
+- **Ya no quedan drivers en *Not yet addressed*.**
+
+### 7.4 ¿Se realiza otra iteración?
+**No.** Igual que al cerrar la primera ronda, siguiendo el criterio de ADD de iterar mientras haya riesgo (*"let risk be your guide"*):
+- **Todos los drivers tienen diseño completo.** Los que siguen en *Partially* necesitan **validación**, no más diseño.
+- **Los riesgos RI-8 y RI-9 están resueltos en el diseño**, y la deuda técnica DT-4 está aceptada y justificada.
+
+| Pendiente | Cómo se valida |
+|-----------|----------------|
+| ES-3, RE-6 | Pruebas de carga con 33 mensajes/s, simulando la latencia del proveedor del LLM (S-20). |
+| DI-4 | Pruebas de fallas: bloquear el acceso a Bedrock en una región, y después en ambas. |
+| SE-4, SE-5, SE-6 | Casos de seguridad de las pruebas de referencia (deben pasar el 100 %) y pruebas de intrusión con intentos de *prompt injection*. |
+| US-5 | Métricas de producción durante el despliegue gradual (5 % de las conversaciones). |
+
+### 7.5 Requerimientos y escenarios que no eran drivers
+El diseño también cubre lo que quedó fuera de los drivers de la segunda ronda:
+
+| Requerimiento o escenario | Cómo lo soporta el diseño |
+|---------------------------|---------------------------|
+| RF-26 (problemas menores) | Herramienta `eliminarReserva`, con confirmación ([[Iteración 5]], tabla 5.2). |
+| RF-29 (pasar a la agencia en cualquier momento) | Herramienta `derivarCaso`, disponible en toda la conversación y también en el modo degradado. |
+| RF-30 (idioma del usuario) | El modelo responde en el idioma configurado, y las plantillas del camino rápido se definen por idioma. |
+| RF-31 (historial) | `GET /v1/conversaciones` ([[Iteración 5]], tabla 5.3). |
+| US-4 (derivación con resumen) | Evento `CasoDerivado`, con el resumen de la conversación y los datos de la reserva. |
+| EV-4 (cambio de proveedor del LLM) | Un adaptador nuevo detrás de `ModeloLenguaje`, aceptado con las pruebas de referencia (≥ 95 %). |
+| EV-5 (nueva capacidad) | Una implementación nueva de `Herramienta`, que hereda las barreras de seguridad ([[ADR 019 Defensa en profundidad del asistente]]). |
+
+## Resumen del proceso ADD (segunda entrega)
+| Iteración | Objetivo | Decisiones | Drivers resueltos al final (de 16) |
+|-----------|----------|------------|------------------------------------|
+| [[Iteración 5]] | Estructura y funcionalidad primaria del asistente | ADR 014 a 016 | 7 |
+| [[Iteración 6]] | Calidad del asistente | ADR 017 a 020 | 9 |
+
+El asistente se sumó **sin modificar la estructura de la primera ronda**: un servicio nuevo, un evento nuevo y dos operaciones opcionales en Proveedores. Esto confirma la decisión de diseñar pensando en el chatbot desde el principio (IA-7).
