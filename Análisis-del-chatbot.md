@@ -250,4 +250,4 @@ Siguen vigentes las de la primera entrega; en particular **IA-7** (sumar el chat
 | Iteración | Objetivo | Drivers principales |
 |-----------|----------|---------------------|
 | 5 | Estructura del asistente y funcionalidad primaria | IA-7, RF-23 a RF-28, EV-4, EV-5 (teniendo presente SE-4) |
-| 6 | Calidad del asistente | ES-3, SE-4, SE-5, SE-6, DI-4, RE-6, IA-11 |
+| 6 | Calidad del asistente | ES-3, SE-4, SE-5, SE-6, DI-4, RE-6, US-5, IA-11, IA-12 (riesgos RI-8 y RI-9) |
