@@ -47,3 +47,4 @@ Trabajo Práctico Especial – Facultad de Ciencias Exactas (UNICEN)
 ### Segunda entrega: módulo avanzado (chatbot)
 - [[Análisis del chatbot]]
 - [[Iteración 5]]
+- [[Iteración 6]]
