@@ -18,7 +18,7 @@
 - **Procesar pagos.**
 - **Las herramientas de análisis del equipo de datos:** Trotamundos les provee los datos, pero no construye los tableros ni los modelos.
 - **Trenes y autobuses en esta versión.** El enunciado los menciona en la descripción general, pero en el requisito de evolucionabilidad los presenta como una "integración futura". El equipo interpreta que la primera versión cubre vuelos, hoteles y autos, y que la arquitectura debe permitir sumar nuevos medios de transporte sin rediseñarla.
-- **Módulo avanzado (recomendador o chatbot):** se define en la 2da entrega.
+- **Módulo avanzado (recomendador o chatbot):** se definió en la 2da entrega. Se eligió el asistente virtual (chatbot), con su propio alcance en [[Análisis del chatbot]].
 
 ## 2.3 Restricciones
 | ID | Restricción | Origen |
