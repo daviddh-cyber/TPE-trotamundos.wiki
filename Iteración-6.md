@@ -228,3 +228,82 @@ Como toda consulta al LLM pasa por la interfaz `ModeloLenguaje` ([[ADR 016 Amazo
 **Regla de despliegue:** las pruebas de conversaciones de referencia se ejecutan antes de cada despliegue del Asistente y ante cualquier cambio de modelo. Para desplegar, deben pasar **al menos el 95 %** (EV-4), y los casos de seguridad (SE-4, SE-5, SE-6), **el 100 %**.
 
 > **Tensión con RE-6:** verificar una respuesta requiere leerla antes de mostrarla, y eso choca con mostrarla a medida que se genera. Se resuelve **verificando oración por oración**: cada oración se envía al usuario apenas se completa y pasa la verificación. Esto agrega unas décimas de segundo, que entran en el presupuesto de la decisión 4.3, porque el aviso de progreso ya está visible.
+
+
+
+## Paso 5: Instanciar los elementos y asignar responsabilidades
+
+### 5.1 Elementos del Asistente
+Actualiza la tabla 5.1 de la [[Iteración 5]].
+
+| Capa | Elemento | ¿Nuevo? | Responsabilidad | Decisión |
+|------|----------|:-------:|-----------------|:--------:|
+| Servicios | `Orquestador` | Modificado | Prueba primero el camino rápido; si no aplica, usa el LLM. Envía el aviso de progreso y la respuesta oración por oración, después de verificarla. | 4.1, 4.3, 4.6 |
+| Servicios | `PlantillasRespuesta` | **Nuevo** | Arma las respuestas de estado con los datos de Viajes, sin LLM. | 4.1 |
+| Servicios | `DetectorManipulacion` | **Nuevo** | Reconoce las cuatro señales de intento de manipulación. | 4.4 |
+| Servicios | `AuditoriaSeguridad` | **Nuevo** | Registra cada intento, cuenta los intentos de cada usuario, alerta y bloquea el asistente durante 1 hora. | 4.4 |
+| Servicios | `VerificadorRespuestas` | **Nuevo** | Compara las fechas, horarios, códigos y estados de cada oración con los datos de las herramientas. | 4.6 |
+| Servicios | `TablaAlias` | **Nuevo** | Traduce los alias que ve el modelo ("reserva 1") a los identificadores reales. | 4.5 |
+| Integración | `MotorReglas` | Modificado | Tiene ahora dos usos: clasificar los mensajes para el camino rápido y responder en modo degradado. | 4.1, 4.2 |
+| Integración | `AdaptadorBedrock` | Modificado | Usa dos modelos (liviano y principal), circuit breaker, región alternativa y medición del costo. | 4.2, 4.3 |
+| Integración | `FiltroDatosSensibles` | Modificado | Aplica los campos permitidos de cada herramienta y el filtro de patrones. | 4.5 |
+| Pruebas | Pruebas de conversaciones de referencia | **Nuevo** | ~200 conversaciones con su resultado esperado, ejecutadas antes de cada despliegue. | 4.6 |
+
+### 5.2 Interfaces internas del Asistente
+Dos interfaces concentran las decisiones de esta iteración. Se muestran en Java simplificado.
+
+**`Herramienta`**: cada herramienta declara sus reglas, y el orquestador las aplica igual para todas. Sumar una herramienta sigue sin tocar el núcleo (EV-5).
+
+```java
+public interface Herramienta {
+    String nombre();
+    JsonNode esquemaParametros();      // validación de lo que propone el modelo (4.4)
+    Set<String> camposPermitidos();    // datos que pueden enviarse al LLM (4.5)
+    boolean requiereConfirmacion();    // RF-28, SE-5
+    ResultadoHerramienta ejecutar(Map<String, Object> parametros, TokenUsuario token);
+}
+```
+
+**`ModeloLenguaje`**: separa las dos consultas al LLM, para usar un modelo distinto en cada una (decisión 4.3).
+
+```java
+public interface ModeloLenguaje {
+    // Modelo liviano, temperatura 0: interpreta el mensaje y propone herramientas.
+    PropuestaHerramientas interpretar(ContextoConversacion contexto, List<Herramienta> disponibles);
+    // Modelo principal: redacta la respuesta y la entrega por partes.
+    Stream<String> redactar(ContextoConversacion contexto, DatosHerramientas datos);
+}
+```
+
+`ContextoConversacion` contiene los últimos 10 mensajes, ya filtrados y con alias. **El adaptador nunca recibe el token del usuario.**
+
+### 5.3 Configuración
+| Parámetro | Valor | Decisión |
+|-----------|-------|:--------:|
+| Mensajes por usuario (API Gateway) | 10 por minuto | 4.1 |
+| Espera máxima en la cola del LLM | 3 s; después, modo degradado | 4.1 |
+| Historial enviado al LLM | Últimos 10 mensajes | 4.1 |
+| Límite para que el LLM empiece a responder | 5 s | 4.2, 4.3 |
+| Límite de cada herramienta | 1 s | 4.3 |
+| Reintentos ante errores transitorios | 1 | 4.2 |
+| Apertura del circuit breaker | ≥ 50 % de fallas en las últimas 20 consultas (ventana de 10 s) | 4.2 |
+| Consulta de prueba con el circuito abierto | Cada 30 s | 4.2 |
+| Región alternativa de Bedrock | La región secundaria de cada región ([[Iteración 3]], tabla 5.1) | 4.2 |
+| Bloqueo por intentos de manipulación | 3 intentos en 1 hora → 1 hora sin asistente | 4.4 |
+| Vencimiento de una acción pendiente | 10 minutos | 4.4 |
+| Conservación de la auditoría | 1 año | 4.4 |
+| Conservación de las conversaciones | 90 días ([[Iteración 5]]) | 4.5 |
+| Alarma de presupuesto del LLM | 80 % del presupuesto mensual | 4.1 |
+| Despliegue gradual de un cambio de modelo | 5 % de las conversaciones | 4.6 |
+| Alerta de calidad | Derivación > 30 % en una semana | 4.6 |
+| Umbral de las pruebas de referencia | ≥ 95 % en general; 100 % en los casos de seguridad | 4.6 |
+
+### 5.4 Tecnologías
+| Decisión | Descartado | Justificación |
+|----------|------------|---------------|
+| **Resilience4j** (circuit breaker, límites de tiempo, *bulkhead*) | Implementación propia | Ya elegida en la [[Iteración 3]]; cubre todas las tácticas de la decisión 4.2. |
+| **Limitador de peticiones de Spring Cloud Gateway** sobre **ElastiCache (Redis)** | Contador en cada instancia del gateway | Con varias instancias del gateway, el contador debe ser compartido. Redis ya está en la arquitectura. |
+| **Dos modelos del catálogo de Bedrock**: uno chico y rápido, otro más capaz | Un único modelo para todo | El modelo chico interpreta más rápido y más barato (RE-6, IA-11). Ambos se acceden con la misma API. |
+| **AWS PrivateLink** para Bedrock | Acceso por internet | Las consultas con datos de viaje no salen de la red de AWS (SE-6). |
+| **AWS Budgets** | Revisión manual de la factura | Alarma automática por presupuesto (IA-11). |
+| **JUnit 5 + WireMock** en **GitHub Actions** | Pruebas manuales | Las pruebas de referencia corren solas antes de cada despliegue. WireMock simula los servicios con datos fijos. El código ya está en GitHub. |
