@@ -41,6 +41,7 @@ Trabajo Práctico Especial – Facultad de Ciencias Exactas (UNICEN)
 - [[ADR 016 Amazon Bedrock detrás de un adaptador]]
 - [[ADR 017 Camino rápido sin LLM]]
 - [[ADR 018 Circuit breaker y región alternativa del LLM]]
+- [[ADR 019 Defensa en profundidad del asistente]]
 
 ### Prototipo
 - [[Prototipo]]
