@@ -39,6 +39,7 @@ Trabajo Práctico Especial – Facultad de Ciencias Exactas (UNICEN)
 - [[ADR 014 Servicio Asistente con herramientas]]
 - [[ADR 015 El modelo propone y el orquestador decide]]
 - [[ADR 016 Amazon Bedrock detrás de un adaptador]]
+- [[ADR 017 Camino rápido sin LLM]]
 
 ### Prototipo
 - [[Prototipo]]
