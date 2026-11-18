@@ -40,6 +40,7 @@ Trabajo Práctico Especial – Facultad de Ciencias Exactas (UNICEN)
 - [[ADR 015 El modelo propone y el orquestador decide]]
 - [[ADR 016 Amazon Bedrock detrás de un adaptador]]
 - [[ADR 017 Camino rápido sin LLM]]
+- [[ADR 018 Circuit breaker y región alternativa del LLM]]
 
 ### Prototipo
 - [[Prototipo]]
