@@ -75,7 +75,7 @@
 |----|---------------|--------|
 | W-1 | Soporte de trenes y autobuses. | Integración futura (ver Alcance). La arquitectura debe permitir agregarlos. |
 | W-2 | Compra de viajes y procesamiento de pagos. | Fuera del alcance del sistema. |
-| W-3 | Módulo avanzado (recomendador o chatbot). | Se define en la 2da entrega. |
+| W-3 | Módulo avanzado (recomendador o chatbot). | Se definió en la 2da entrega: se eligió el chatbot (ver [[Análisis del chatbot]]). |
 
 ## 4.3 Resumen
 | Prioridad | Cantidad | Requerimientos |
