@@ -6,9 +6,9 @@ Trabajo Práctico Especial – Facultad de Ciencias Exactas (UNICEN)
 - David Herrera
 - Carlos Urquiza
 
-## Contenido
+## Primera entrega
 
-### Primera entrega: análisis inicial y drivers
+### Análisis y drivers
 1. [[Análisis inicial]]
 2. [[Alcance]]
 3. [[Diagrama de contexto]]
@@ -16,13 +16,13 @@ Trabajo Práctico Especial – Facultad de Ciencias Exactas (UNICEN)
 5. [[Atributos de calidad]]
 6. [[Drivers]]
 
-### ADD
-- [[Iteración 1]]
-- [[Iteración 2]]
-- [[Iteración 3]]
-- [[Iteración 4]]
+### Diseño con ADD (primera ronda)
+- [[Iteración 1]]: estructura general
+- [[Iteración 2]]: funcionalidad primaria
+- [[Iteración 3]]: rendimiento, escalabilidad y disponibilidad
+- [[Iteración 4]]: seguridad y privacidad
 
-### ADRs
+### Decisiones de arquitectura
 - [[ADR 001 Microservicios de grano grueso]]
 - [[ADR 002 Comunicación híbrida]]
 - [[ADR 003 API Gateway]]
@@ -36,6 +36,17 @@ Trabajo Práctico Especial – Facultad de Ciencias Exactas (UNICEN)
 - [[ADR 011 Acceso de invitados con verificación del correo]]
 - [[ADR 012 Cifrado de tokens con gestor de claves]]
 - [[ADR 013 Cognito y Spring Cloud Gateway]]
+
+## Segunda entrega: asistente virtual (chatbot)
+
+### Análisis y drivers
+- [[Análisis del chatbot]]
+
+### Diseño con ADD (segunda ronda)
+- [[Iteración 5]]: estructura y funcionalidad primaria del asistente
+- [[Iteración 6]]: calidad del asistente
+
+### Decisiones de arquitectura
 - [[ADR 014 Servicio Asistente con herramientas]]
 - [[ADR 015 El modelo propone y el orquestador decide]]
 - [[ADR 016 Amazon Bedrock detrás de un adaptador]]
@@ -44,11 +55,5 @@ Trabajo Práctico Especial – Facultad de Ciencias Exactas (UNICEN)
 - [[ADR 019 Defensa en profundidad del asistente]]
 - [[ADR 020 Verificación de respuestas y pruebas de referencia]]
 
-### Prototipo
-- [[Prototipo]]
-
-
-### Segunda entrega: módulo avanzado (chatbot)
-- [[Análisis del chatbot]]
-- [[Iteración 5]]
-- [[Iteración 6]]
+## Prototipo
+- [[Prototipo]]: actualización de reservas (1ra entrega) y asistente virtual (2da entrega)
