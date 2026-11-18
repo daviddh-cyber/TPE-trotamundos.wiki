@@ -42,6 +42,7 @@ Trabajo Práctico Especial – Facultad de Ciencias Exactas (UNICEN)
 - [[ADR 017 Camino rápido sin LLM]]
 - [[ADR 018 Circuit breaker y región alternativa del LLM]]
 - [[ADR 019 Defensa en profundidad del asistente]]
+- [[ADR 020 Verificación de respuestas y pruebas de referencia]]
 
 ### Prototipo
 - [[Prototipo]]
