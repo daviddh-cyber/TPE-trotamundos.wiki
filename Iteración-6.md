@@ -307,3 +307,86 @@ public interface ModeloLenguaje {
 | **AWS PrivateLink** para Bedrock | Acceso por internet | Las consultas con datos de viaje no salen de la red de AWS (SE-6). |
 | **AWS Budgets** | Revisión manual de la factura | Alarma automática por presupuesto (IA-11). |
 | **JUnit 5 + WireMock** en **GitHub Actions** | Pruebas manuales | Las pruebas de referencia corren solas antes de cada despliegue. WireMock simula los servicios con datos fijos. El código ya está en GitHub. |
+
+
+
+## Paso 6: Bosquejar vistas y registrar decisiones
+
+### 6.1 Diagrama de secuencia: procesamiento de un mensaje (ES-3, RE-6, SE-4 a SE-6, RI-8)
+```mermaid
+sequenceDiagram
+    autonumber
+    actor US as Viajero
+    participant GW as API Gateway
+    box Servicio Asistente
+        participant OR as Orquestador
+        participant MR as MotorReglas
+        participant SEG as Filtro y verificador
+    end
+    participant LLM as Amazon Bedrock
+    participant VI as Viajes
+
+    US->>GW: mensaje
+    GW->>GW: ¿supera 10 mensajes/min?
+    GW->>OR: mensaje + token del usuario
+    OR->>MR: ¿es una consulta de estado?
+    alt Camino rápido: consulta de estado
+        MR-->>OR: sí
+        OR->>VI: GET /v1/viajes (token del usuario)
+        VI-->>OR: datos del viaje (desde la caché)
+        OR-->>US: respuesta con plantilla + botones (< 1 s)
+    else Mensaje que requiere al LLM
+        MR-->>OR: no
+        OR->>SEG: filtrar contexto (campos permitidos, alias, patrones)
+        OR->>LLM: interpretar (modelo liviano)
+        LLM-->>OR: propone consultarViajes
+        OR->>OR: validar propuesta y registrar señales de manipulación
+        OR-->>US: aviso de progreso (~1,2 s)
+        OR->>VI: GET /v1/viajes (token del usuario)
+        VI-->>OR: datos del viaje
+        OR->>SEG: filtrar datos de la herramienta
+        OR->>LLM: redactar (modelo principal)
+        loop Cada oración
+            LLM-->>OR: oración
+            OR->>SEG: verificar contra los datos
+            OR-->>US: oración verificada
+        end
+    end
+```
+
+"Filtro y verificador" agrupa `FiltroDatosSensibles` y `VerificadorRespuestas` para simplificar el diagrama.
+
+- **Paso 2:** si el usuario supera el límite, el gateway responde `429` y el mensaje no llega al Asistente (decisión 4.1).
+- **Pasos 4 a 8:** las consultas de estado, la mayoría en una disrupción (S-21), se resuelven sin el LLM (decisión 4.1).
+- **Pasos 10 y 17:** nada llega al LLM sin pasar por el filtro (decisión 4.5).
+- **Paso 13:** la propuesta del modelo se valida, y las señales de manipulación se registran (decisión 4.4).
+- **Pasos 6 y 15:** las herramientas usan el token del usuario, nunca un usuario elegido por el modelo (decisión 4.4).
+- **Paso 14:** el usuario ve un aviso con datos concretos antes de los 2 s (decisión 4.3).
+- **Pasos 19 a 21:** cada oración se verifica antes de mostrarse (decisión 4.6).
+
+Si la herramienta propuesta modifica algo, el flujo sigue con la confirmación del diagrama 6.2 de la [[Iteración 5]].
+
+### 6.2 Estados del circuit breaker del LLM (DI-4)
+```mermaid
+stateDiagram-v2
+    direction LR
+    [*] --> Cerrado
+    Cerrado: Cerrado<br/>Bedrock en la región propia
+    Abierto: Abierto<br/>Bedrock en la región alternativa<br/>o MotorReglas
+    SemiAbierto: Semiabierto<br/>una consulta de prueba
+    Cerrado --> Abierto: ≥ 50 % de fallas en las<br/>últimas 20 consultas
+    Abierto --> SemiAbierto: pasaron 30 s
+    SemiAbierto --> Cerrado: la prueba responde bien
+    SemiAbierto --> Abierto: la prueba falla
+```
+
+- **Abierto:** se usa la región alternativa; si también falla, responde el `MotorReglas` en modo degradado.
+- **Semiabierto → Cerrado:** el asistente vuelve solo al modo normal (DI-4).
+
+### 6.3 Decisiones registradas
+| ADR | Decisión |
+|-----|----------|
+| [[ADR 017 Camino rápido sin LLM]] | Control de la demanda, del costo y del tiempo de respuesta (ES-3, RI-9, IA-11, RE-6) |
+| [[ADR 018 Circuit breaker y región alternativa del LLM]] | Falla del proveedor del LLM (DI-4) |
+| [[ADR 019 Defensa en profundidad del asistente]] | Manipulación del asistente y datos enviados al LLM (SE-4, SE-5, SE-6) |
+| [[ADR 020 Verificación de respuestas y pruebas de referencia]] | Calidad de las respuestas (RI-8, US-5, IA-12) |
